@@ -64,6 +64,7 @@ It also decodes the mug's undocumented on-device drink log (the `fc540013` stati
 
 - macOS 12 or newer, Apple Silicon or Intel (developed and tested on macOS 26 / Apple Silicon; reports from other versions welcome)
 - Python 3.11+ (3.14 tested)
+- Xcode Command Line Tools (`xcode-select --install`) to build the app bundle: `build_app.sh` compiles a small native launcher, which macOS needs before it will let the app pair with the mug (see [Pairing on macOS](#pairing-on-macos))
 - An Ember Mug / Mug 2 / Cup / Tumbler / Travel Mug that has been set up once in the Ember phone app
 
 ## Install
@@ -79,9 +80,9 @@ uv venv && uv pip install -r requirements.txt
 ./build_app.sh --launch
 ```
 
-A cup icon appears in your menu bar and, on first launch, a **Set Up Ember Mug** window walks you through the rest: turn off Bluetooth on your phone (the mug only talks to one device at a time), pair the mug with the Mac from Bluetooth Settings (hold the button on the bottom 5–7 s until the LED pulses blue, then tap it once), click **Scan**, pick your mug, choose °F or °C, optionally name it, and **Save & Connect**. You can rerun it any time from *Set Up Mug…*.
+A cup icon appears in your menu bar and, on first launch, a **Set Up Ember Mug** window walks you through the rest: turn off Bluetooth on your phone (the mug only talks to one device at a time), put the mug in pairing mode (hold the button on the bottom 5–7 s until the LED pulses blue), click **Scan**, pick your mug, choose °F or °C, optionally name it, and **Save & Connect**. The first time the app connects, macOS shows a **"Connection Request from: Ember…"** dialog: click **Connect** (see [Pairing on macOS](#pairing-on-macos)). You can rerun the setup any time from *Set Up Mug…*.
 
-Turn on **Start at Login** from the menu if you want it always there. macOS asks once for Bluetooth access on behalf of Python.
+Turn on **Start at Login** from the menu if you want it always there. macOS asks once for Bluetooth access on behalf of Ember Mug.
 
 To run without the bundle (handy while hacking on it):
 
@@ -156,15 +157,22 @@ Open *Set Up Mug…* and click **Scan**: it lists every Ember device in range wi
 **Solid red LED on the mug**
 Low battery. The mug refuses Bluetooth connections in this state; put it on the coaster and wait a few minutes. (Flashing yellow means you held the button into reset mode, 8–10 s; pairing is 5–7 s, blue.)
 
+**Pairing on macOS**
+macOS has no "pair" call. It pairs with a Bluetooth LE device when an app reads a protected value from it, and then asks you to confirm with a *"Connection Request from: Ember…"* dialog. The mug only replies to that request for 30 s, so click **Connect** promptly; once it is paired macOS remembers the mug and the app reconnects without pairing mode.
+
+macOS only shows that dialog to a signed app bundle that is registered as a regular app. That is why `build_app.sh` builds a native launcher that runs Python inside the app's own process, and why the bundle is not marked `LSUIElement` (the app hides its Dock icon itself, in code). If you run `python ember_mug_app.py` from a terminal, or built with the bash fallback (no Xcode tools), the dialog never appears and the mug is never paired: use the bundle, or pair it once with another app (e.g. LightBlue: read the `FC54000E` characteristic and click Connect).
+
+To pair again (new mug, or you chose *Forget This Device* in Bluetooth settings), put the mug in pairing mode and start the app. The mug has to be out of pairing mode (tap its button) for *Forget This Device* to stick.
+
 **Bluetooth permission**
-macOS will ask once for Bluetooth access on behalf of Python. If you denied it: System Settings → Privacy & Security → Bluetooth.
+macOS will ask once for Bluetooth access on behalf of Ember Mug (the app bundle). If you denied it: System Settings → Privacy & Security → Bluetooth.
 
 **Logs**
 `~/Library/Logs/EmberMug/ember-mug.log` (also **Open Log** in the menu). The launcher's own output is in `launcher.log` next to it.
 
 ## How it works
 
-`ember_mug_app.py` runs a [rumps](https://github.com/jaredks/rumps) menu bar app on the main thread and a BLE `asyncio` loop on a background thread. python-ember-mug handles the Ember GATT protocol, subscribes to the mug's push-event characteristic, and fires a callback when anything changes; the app marshals those updates onto the main thread and redraws the menu. `build_app.sh` wraps the script in a minimal `.app` whose launcher starts Python detached; the app hides itself from the Dock by setting the accessory activation policy in code. (Don't `exec` Python from the launcher: on recent macOS the status item then never draws.)
+`ember_mug_app.py` runs a [rumps](https://github.com/jaredks/rumps) menu bar app on the main thread and a BLE `asyncio` loop on a background thread. python-ember-mug handles the Ember GATT protocol, subscribes to the mug's push-event characteristic, and fires a callback when anything changes; the app marshals those updates onto the main thread and redraws the menu. `build_app.sh` wraps the script in a minimal `.app` whose executable is a small native launcher (`launcher/ember_launcher.c`) that runs Python inside the app's own process, so macOS treats the app as the Bluetooth client and can ask you to confirm pairing. The app hides itself from the Dock by setting the accessory activation policy in code.
 
 ## Tested with
 

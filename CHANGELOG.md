@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **The mug is now paired on macOS.** Before, the mug connected but macOS never stored a pairing, so it only reconnected while in pairing mode. macOS pairs when a protected value is read (the app does this on connect) and then asks the user to confirm with a "Connection Request" dialog, but only shows it to a signed app bundle registered as a regular app. The bundle now has a native launcher that runs Python in its own process and is no longer marked `LSUIElement` (the app still hides its Dock icon in code).
+
+### Changed
+- `build_app.sh` needs the Xcode Command Line Tools to build the native launcher; without them it falls back to the old bash launcher.
+
 ## 2.0.0 — 2026-09-15
 
 A rewrite of the app around push updates, with onboarding, an instrument-panel popover, and the mug's own drink log.
