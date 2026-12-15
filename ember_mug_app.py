@@ -351,12 +351,12 @@ class TemperatureHistory:
 
 def run_app() -> None:
     import rumps
-    from bleak import BleakError, BleakScanner
+    from bleak import BleakAdapter, BleakError, BleakScanner
     from ember_mug.consts import EMBER_BLE_SIG, LiquidState, MugCharacteristic, TemperatureUnit
-    from ember_mug.data import Colour, MugData
+    from ember_mug.data import Colour, ModelInfo, MugData
     from ember_mug.mug import EmberMug
     from ember_mug.scanner import find_device
-    from ember_mug.utils import get_model_info_from_advertiser_data
+    from ember_mug.utils import get_model_info_from_advertiser_data, guess_model_from_name
     from AppKit import (
         NSApplication,
         NSApplicationActivationPolicyAccessory,
@@ -1306,6 +1306,19 @@ def run_app() -> None:
             except asyncio.TimeoutError:
                 pass
 
+        async def _find_connected_mug(self, address: str):
+            """Return the mug if macOS already holds a connection to it (it then doesn't advertise)."""
+            try:
+                adapter = await BleakAdapter.get()
+                devices = await adapter.get_connected_devices(["fc543622-236c-4c94-8fa9-944a3e5353fa"])  # the Ember service
+            except Exception as e:  # noqa: BLE001
+                log.debug("Could not list connected devices: %s", e)
+                return None
+            for d in devices:
+                if not address or d.address == address:
+                    return d
+            return devices[0] if devices else None
+
         async def _session(self) -> None:
             address = self.config["mug_address"]
             timeout = int(self.config["scan_timeout_seconds"])
@@ -1317,14 +1330,22 @@ def run_app() -> None:
             if device is None and address:
                 log.info("Address %s not seen; scanning for any Ember device", address)
                 device, adv = await find_device(timeout=timeout)
+            model_info = None
             if device is None or adv is None:
-                raise BleakError("mug not found (asleep, out of range, or connected to your phone)")
+                # Once paired, macOS keeps its own connection to the mug and the mug stops advertising,
+                # so a scan can't see it. Ask CoreBluetooth for devices that are already connected.
+                device = await self._find_connected_mug(address)
+                if device is None:
+                    raise BleakError("mug not found (asleep, out of range, or connected to your phone)")
+                model_info = ModelInfo(guess_model_from_name(device.name))
+                log.info("Mug is already connected to this Mac; attaching to it")
             if device.address != address:
                 log.info("Saving mug address %s", device.address)
                 self.config["mug_address"] = device.address
                 save_config(self.config)
 
-            model_info = get_model_info_from_advertiser_data(adv)
+            if model_info is None:
+                model_info = get_model_info_from_advertiser_data(adv)
             mug = EmberMug(device, model_info, use_metric=True)
             mug.register_callback(self._on_mug_data)
             self.mug = mug
