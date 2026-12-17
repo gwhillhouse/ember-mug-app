@@ -96,11 +96,27 @@ LAUNCHEREOF
 chmod +x "$APP_DIR/Contents/MacOS/ember-launcher"
 }
 
-PYTHON_LIB="$("$PYTHON_BIN" -c 'import os, sysconfig; print(os.path.join(sysconfig.get_config_var("LIBDIR") or "", sysconfig.get_config_var("LDLIBRARY") or ""))' 2>/dev/null || true)"
+PYTHON_LIB="$("$PYTHON_BIN" - <<'PYLIB'
+import ctypes, os, sysconfig
+libdir = sysconfig.get_config_var("LIBDIR") or ""
+version = sysconfig.get_python_version()
+for name in (sysconfig.get_config_var("LDLIBRARY"), f"libpython{version}.dylib"):
+    if not name:
+        continue
+    path = os.path.join(libdir, name)
+    if os.path.isfile(path):
+        try:
+            ctypes.CDLL(path).Py_BytesMain
+        except (OSError, AttributeError):
+            continue
+        print(path)
+        break
+PYLIB
+)"
 if command -v clang >/dev/null 2>&1 && [ -f "$PYTHON_LIB" ] && \
    clang -O2 -o "$APP_DIR/Contents/MacOS/ember-launcher" "$SCRIPT_DIR/launcher/ember_launcher.c" \
        -DPYTHON_BIN="\"$PYTHON_BIN\"" -DPYTHON_LIB="\"$PYTHON_LIB\"" -DAPP_SCRIPT="\"$SCRIPT_DIR/ember_mug_app.py\"" \
-       -DPROJECT_DIR="\"$SCRIPT_DIR\"" -DLOG_FILE="\"$LOG_DIR/launcher.log\"" 2>/dev/null; then
+       -DPROJECT_DIR="\"$SCRIPT_DIR\"" -DLOG_FILE="\"$LOG_DIR/launcher.log\""; then
     echo "   Launcher: native (pairing from the app works)"
 else
     echo "⚠️  Could not build the native launcher (needs clang and a Python with a shared libpython)."
@@ -108,7 +124,8 @@ else
     /usr/bin/plutil -replace LSUIElement -bool true "$APP_DIR/Contents/Info.plist"  # no Dock icon for the shim
     write_bash_launcher
 fi
-codesign --force --sign - --identifier "$BUNDLE_ID" "$APP_DIR" >/dev/null 2>&1 || true
+codesign --force --sign - --identifier "$BUNDLE_ID" "$APP_DIR"
+codesign --verify --strict "$APP_DIR"
 
 echo "✅ Built: $APP_DIR"
 echo "   Log:   $LOG_DIR/ember-mug.log"

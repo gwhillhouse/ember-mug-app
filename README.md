@@ -96,7 +96,7 @@ uv run ember_mug_app.py
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mug_address` | `""` | Bluetooth address (a UUID on macOS). Blank = find by name and save it. |
+| `mug_address` | `""` | Bluetooth address (a UUID on macOS). Blank = find by name and save it. Once saved, only that mug is used. Run **Set Up Mug…** to switch mugs. |
 | `temperature_unit` | `"F"` | `"F"` or `"C"`; also switchable from the menu. |
 | `menu_icon` | `""` | Blank = system cup icon (SF Symbol). Set text/emoji (e.g. `"🫖"`) to use that instead. |
 | `presets_f` | Cold 120 … Very Hot 145 | Label → °F for the Set Temperature menu (120–145 °F is the mug's range). |

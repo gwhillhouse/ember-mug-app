@@ -11,7 +11,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include <wchar.h>
+#include <mach-o/dyld.h>
+#include <limits.h>
 
 typedef int (*py_bytes_main_t)(int, char **);
 
@@ -21,7 +22,10 @@ int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     setvbuf(stderr, NULL, _IOLBF, 0);
     chdir(PROJECT_DIR);
-    setenv("EMBER_MUG_LAUNCHER", "native", 1);
+    char path[PATH_MAX];
+    uint32_t size = sizeof(path);
+    if (_NSGetExecutablePath(path, &size) != 0 || setenv("EMBER_MUG_LAUNCHER", path, 1))
+        return 1;
     setenv("PYTHONUNBUFFERED", "1", 1);
 
     void *lib = dlopen(PYTHON_LIB, RTLD_NOW | RTLD_GLOBAL);
