@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## Unreleased · 2.1.0
+
+- Check the saved mug among macOS connections before scanning. Report the connection phase in status.json.
+- Import existing readings and drinks into SQLite, restore open drinks and save checkpoints on a background worker.
+- Reuse drink snapshots, coalesce redraws and group packets. Queue CLI commands individually and rotate diagnostic captures.
+- Split the app into UI, Bluetooth, tracking, storage, scheduling and CLI modules. Add regression tests and a benchmark against the earlier tracker.
 
 ### Fixed
 - **The mug is now paired on macOS.** Before, the mug connected but macOS never stored a pairing, so it only reconnected while in pairing mode. macOS pairs when a protected value is read (the app does this on connect) and then asks the user to confirm with a "Connection Request" dialog, but only shows it to a signed app bundle registered as a regular app. The bundle now has a native launcher that runs Python in its own process and is no longer marked `LSUIElement` (the app still hides its Dock icon in code).

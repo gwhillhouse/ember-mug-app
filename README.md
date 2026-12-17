@@ -55,7 +55,7 @@ It also decodes the mug's undocumented on-device drink log (the `fc540013` stati
 - **Start at Login** toggle in the menu — no digging through System Settings.
 - **°F / °C** toggle, optionally pushed to the mug so the Ember phone app shows the same unit.
 - **Setup window** on first launch (and under *Set Up Mug…*): pairing instructions, a live scan that lists every Ember device in range with signal strength, unit choice, and an optional rename.
-- **Ready in ~N min** estimate while heating, from the last few minutes of readings; a **Temperature History** graph window; readings logged to `~/Library/Application Support/EmberMug/history.jsonl`.
+- **Ready in ~N min** estimate while heating, from the last few minutes of readings; a **Temperature History** graph window; readings logged to `~/Library/Application Support/EmberMug/ember.sqlite3`.
 - **Time-of-day schedule**: e.g. 140°F mornings, 130°F evenings, applied automatically when you refill (opt-in).
 - **Click the icon for an instrument panel** (popover): gauges, today's numbers, presets, the current drink's trace. Right-click for the menu.
 - **CLI / Raycast**: `--status` prints JSON (or `--brief` one-liner) from the running app; `--set-temp`, `--led`, `--heating-off` send commands to it. A ready-made Raycast script command lives in `raycast/`.
@@ -115,22 +115,36 @@ uv run ember_mug_app.py
 An Ember mug accepts **one** Bluetooth connection at a time, and the Ember phone app reconnects aggressively whenever it can see the mug. So the Mac and the phone can't both be connected; they take turns:
 
 - **Hand Off to Phone (30 min)** in the menu (or `--handoff [minutes]`) drops the Mac's connection and stops reconnecting, so the phone app can grab the mug. The menu bar shows `on phone`; the app reconnects by itself when the time is up, or immediately via **Take Mug Back Now** / `--takeback`.
-- Going the other way, the phone has to let go first: on the iPhone, Settings → Bluetooth → ⓘ next to the mug → **Disconnect** (or turn Bluetooth off, or walk out of range). The Mac notices within ~20 s and reconnects. While the phone holds the mug, the status line says *connected to another device* rather than *not reachable*.
+- Going the other way, the phone has to let go first: on the iPhone, Settings → Bluetooth → ⓘ next to the mug → **Disconnect** (or turn Bluetooth off, or walk out of range). The Mac retries with up to 60 seconds between attempts. While the phone holds the mug, the status line says *connected to another device* rather than *not reachable*.
 - If the mug lives on your desk, the natural rhythm is: Mac holds it at the desk; when you walk away with it, the phone picks it up; when you come back, it stays with the phone until the phone drops it.
+
+## Upgrading to 2.1
+
+Quit the previous app before running the new app or drink report. Back up `~/Library/Application Support/EmberMug/` first. The first run imports history.jsonl, drinks.jsonl and any unfinished current-drink.json into SQLite in one transaction. The original JSONL files stay unchanged. A failed import rolls back. Correct the reported record and retry. Keep using the new version once migrated. The old app cannot read new SQLite data, and the importer does not merge later edits to the old files.
+
+The app checkpoints the current drink and continues exporting current-drink.json and daily.json. Diagnostic packets rotate at 8 MB with three backups. Rotation leaves the SQLite history intact. The main log retains three 1 MB backups. The launcher log rotates on startup at 1 MB.
+
+## Development
+
+- `menu.py` owns AppKit, `dashboard.py` builds HTML, and `cli.py` handles commands.
+- `mug_ble.py` handles connection state and events. `scheduler.py` resolves time windows.
+- `runtime.py` serializes background writes and coalesces redraws. `tracker.py` decodes drink records, `history.py` handles graph samples and `storage.py` owns SQLite, exports and the command queue.
+
+Run `python -m unittest` in the app environment. To benchmark, export the previous drinklog.py from the pairing branch with `git show a7af88a:drinklog.py > /tmp/ember-before.py`. Then run `python benchmark.py /tmp/ember-before.py --source /path/to/legacy-backup` with a trusted baseline and a backup containing a current drink, drinks.jsonl and history.jsonl. The benchmark works on temporary copies. It measures two summary calls and synchronous checkpoint writes, excluding AppKit and the Bluetooth radio.
 
 ## Drink log
 
 The mug keeps its own log of every drink (pour, target changes, set-downs, a level/temperature sample every 10 minutes, a battery snapshot) and hands it to the first Bluetooth client that asks; this app is that client, so drinks poured while the Mac was away still get recorded when you sit back down. `drinklog.py` decodes it (format in `docs/statistics-stream.md`), merges in the app's own second-by-second readings while connected, and keeps:
 
-- `~/Library/Application Support/EmberMug/drinks.jsonl` — one row per drink (pour time, target, time to target, set-downs, level start→end, ml consumed, abandoned or not);
+- `~/Library/Application Support/EmberMug/ember.sqlite3` — one row per drink (pour time, target, time to target, set-downs, level start→end, ml consumed, abandoned or not);
 - `daily.json` — today's summary (cups, ml, first/last pour, averages), for briefings and scripts;
 - `status.json` gains a `today` block.
 
-**Left-click the menu bar icon** for the instrument panel: live gauges (drink temperature with the target tick, level, battery), state and ETA, today's totals, one-tap presets, the current drink's temperature trace, and recent cups. **Right-click** (or ctrl-click) for the settings menu, which also shows *Today: 2 cups · 12 oz · poured 11:07*; **Drink Log…** there opens the full page (`drink-log.html`) with every drink and the raw record tape. `python drinklog.py --html out.html` builds the same page; `--from-capture` rebuilds every drink from the raw packet capture for validation.
+**Left-click the menu bar icon** for the instrument panel: live gauges (drink temperature with the target tick, level, battery), state and ETA, today's totals, one-tap presets, the current drink's temperature trace, and recent cups. **Right-click** (or ctrl-click) for the settings menu, which also shows *Today: 2 cups · 12 oz · poured 11:07*; **Drink Log…** there opens the full page (`drink-log.html`) with every drink and the raw record tape. `python drinklog.py --html out.html` builds the same page; `--from-capture` rebuilds drinks from the retained packet capture for validation.
 
 ## Scripts, Raycast, and other agents
 
-While the app is running it keeps `~/Library/Application Support/EmberMug/status.json` current, and watches `command.json` in the same folder. The script exposes both:
+While the app is running it keeps `~/Library/Application Support/EmberMug/status.json` current, and consumes timestamped files in `commands/` in order. Commands expire after 60 seconds. The old `command.json` is still accepted. The script exposes both:
 
 ```bash
 python ember_mug_app.py --status            # JSON: temps, battery, liquid state, ETA, serial, firmware…

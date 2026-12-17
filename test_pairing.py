@@ -3,7 +3,8 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
-import ember_mug_app as app
+import mug_ble as app
+from settings import launcher_command
 
 
 class PairingTests(IsolatedAsyncioTestCase):
@@ -26,4 +27,15 @@ class PairingTests(IsolatedAsyncioTestCase):
 
     def test_login_uses_launcher(self):
         with patch.dict(os.environ, {"EMBER_MUG_LAUNCHER": os.path.abspath(__file__)}):
-            self.assertEqual(app.launcher_command(), [os.path.abspath(__file__)])
+            self.assertEqual(launcher_command(), [os.path.abspath(__file__)])
+
+    async def test_fast_path_without_scan(self):
+        saved = SimpleNamespace(address="AA")
+        with patch.object(app, "connected_devices", AsyncMock(return_value=[saved])), patch.object(app, "find_device", AsyncMock()) as scan:
+            self.assertEqual(await app.discover("aa", 15), (saved, None))
+            scan.assert_not_awaited()
+
+    async def test_scans_only_saved_address(self):
+        with patch.object(app, "connected_devices", AsyncMock(return_value=[])), patch.object(app, "find_device", AsyncMock(return_value=(None, None))) as scan:
+            self.assertEqual(await app.discover("AA", 15), (None, None))
+            scan.assert_awaited_once_with(mac="AA", timeout=15)

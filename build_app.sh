@@ -52,8 +52,10 @@ fi
 echo "   Python: $PYTHON_BIN ($("$PYTHON_BIN" --version 2>&1))"
 
 # --- bundle ------------------------------------------------------------------
-pkill -f "ember_mug_app.py" 2>/dev/null || true
-pkill -f "$APP_NAME.app/Contents/MacOS/ember-launcher" 2>/dev/null || true
+if [ -d "$APP_DIR" ]; then
+    pkill -f "$SCRIPT_DIR/ember_mug_app.py" 2>/dev/null || true
+    pkill -f "$APP_DIR/Contents/MacOS/ember-launcher" 2>/dev/null || true
+fi
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$LOG_DIR"
 
@@ -67,8 +69,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLISTEOF
     <key>CFBundleName</key>                <string>$APP_NAME</string>
     <key>CFBundleDisplayName</key>         <string>$APP_NAME</string>
     <key>CFBundlePackageType</key>         <string>APPL</string>
-    <key>CFBundleShortVersionString</key>  <string>2.0.0</string>
-    <key>CFBundleVersion</key>             <string>2</string>
+    <key>CFBundleShortVersionString</key>  <string>2.1.0</string>
+    <key>CFBundleVersion</key>             <string>3</string>
     <key>LSMinimumSystemVersion</key>      <string>12.0</string>
     <key>LSUIElement</key>                 <false/>  <!-- registered as a regular app (macOS needs that for the pairing dialog); the app hides its Dock icon itself -->
     <key>NSHighResolutionCapable</key>     <true/>
