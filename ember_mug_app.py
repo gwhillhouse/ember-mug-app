@@ -349,14 +349,48 @@ class TemperatureHistory:
 # --------------------------------------------------------------------------- #
 
 
+async def connected_devices():
+    from ember_mug.consts import DEVICE_SERVICE_UUIDS
+    try:
+        from bleak import BleakAdapter
+    except ImportError:
+        # Bleak 2.1 has no public adapter API. Match its CoreBluetooth scanner details.
+        from CoreBluetooth import CBUUID
+        from bleak.backends.corebluetooth.CentralManagerDelegate import CentralManagerDelegate
+        from bleak.backends.device import BLEDevice
+
+        manager = CentralManagerDelegate()
+        await manager.wait_until_ready()
+        services = [CBUUID.UUIDWithString_(uuid) for uuid in DEVICE_SERVICE_UUIDS]
+        peripherals = manager.central_manager.retrieveConnectedPeripheralsWithServices_(services)
+        return [
+            BLEDevice(str(p.identifier().UUIDString()), p.name(), (p, manager))
+            for p in peripherals
+        ]
+
+    adapter = await BleakAdapter.get()
+    return await adapter.get_connected_devices(DEVICE_SERVICE_UUIDS)
+
+
+async def find_connected_mug(address: str):
+    try:
+        devices = await connected_devices()
+    except Exception as exc:
+        log.debug("Could not list connected devices: %s", exc)
+        return None
+    if not address:
+        return devices[0] if len(devices) == 1 else None
+    return next((d for d in devices if d.address.lower() == address.lower()), None)
+
+
 def run_app() -> None:
     import rumps
     from bleak import BleakError, BleakScanner
     from ember_mug.consts import EMBER_BLE_SIG, LiquidState, MugCharacteristic, TemperatureUnit
-    from ember_mug.data import Colour, MugData
+    from ember_mug.data import Colour, ModelInfo, MugData
     from ember_mug.mug import EmberMug
     from ember_mug.scanner import find_device
-    from ember_mug.utils import get_model_info_from_advertiser_data
+    from ember_mug.utils import get_model_info_from_advertiser_data, guess_model_from_name
     from AppKit import (
         NSApplication,
         NSApplicationActivationPolicyAccessory,
@@ -1314,17 +1348,22 @@ def run_app() -> None:
             self._seen_but_refused = False
             self._render_later()
             device, adv = await find_device(mac=address or None, timeout=timeout)
-            if device is None and address:
-                log.info("Address %s not seen; scanning for any Ember device", address)
-                device, adv = await find_device(timeout=timeout)
+            model_info = None
             if device is None or adv is None:
-                raise BleakError("mug not found (asleep, out of range, or connected to your phone)")
+                # Once paired, macOS keeps its own connection to the mug and the mug stops advertising,
+                # so a scan can't see it. Ask CoreBluetooth for devices that are already connected.
+                device = await find_connected_mug(address)
+                if device is None:
+                    raise BleakError("mug not found (asleep, out of range, or connected to your phone)")
+                model_info = ModelInfo(guess_model_from_name(device.name))
+                log.info("Mug is already connected to this Mac; attaching to it")
             if device.address != address:
                 log.info("Saving mug address %s", device.address)
                 self.config["mug_address"] = device.address
                 save_config(self.config)
 
-            model_info = get_model_info_from_advertiser_data(adv)
+            if model_info is None:
+                model_info = get_model_info_from_advertiser_data(adv)
             mug = EmberMug(device, model_info, use_metric=True)
             mug.register_callback(self._on_mug_data)
             self.mug = mug
