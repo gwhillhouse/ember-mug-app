@@ -184,6 +184,25 @@ Run `./scripts/check-release.sh` on macOS to test a temporary build, the launche
 
 From **Actions → Mac downloads → Run workflow**, choose `main` and enter an existing release tag such as `v2.3.4`. The workflow uses the packaging scripts from `main` and the app code from the tag. It builds and mounts both disk images, checks their signatures, tests the embedded runtimes and then attaches both images and `SHA256SUMS.txt` to the release. Existing assets are never overwritten.
 
+### Developer ID and notarization
+
+The Mac downloads workflow produces **ad-hoc signed** builds. To rehearse a release without credentials, run **Actions → macOS → Run workflow** and enter the tag in the optional release field. It checks both downloads, repackages them in temporary storage and discards the results. This check never contacts Apple's notary service.
+
+For distribution with Developer ID, use a trusted Mac with Python 3.11+, Apple's command line tools, a [Developer ID Application identity](https://developer.apple.com/help/account/certificates/create-developer-id-certificates) and its private key. Keep the identity and notary credentials in Keychain. Download both disk images and the checksum list from the same trusted build. Check the release tag and digests before signing.
+
+```bash
+gh release download v2.3.4 --dir dist/input-2.3.4 -p 'Ember-Mug-*.dmg' -p SHA256SUMS.txt
+python3 macos/notarize.py 2.3.4 dist/input-2.3.4 --check
+
+# One-time interactive setup. Follow Apple's credential prompts.
+xcrun notarytool store-credentials ember-notary
+
+# Replace YOUR_TEAM_ID with the team that issued the certificate.
+python3 macos/notarize.py 2.3.4 dist/input-2.3.4 --team YOUR_TEAM_ID
+```
+
+The final command signs the embedded libraries, Python framework, app and disk images. It submits each disk image to Apple, prints the decision log, staples accepted tickets and checks Gatekeeper. Only after both pass does it save the results and new checksums in `dist/input-2.3.4/notarized-2.3.4/`. Test both on clean Macs before publishing. The command leaves the original downloads and GitHub release intact. See [Apple's distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
+
 ### Comparing releases
 
 Use a trusted 2.3.1 checkout and a backup containing `history.jsonl`, `drinks.jsonl`, `stats-capture.jsonl` and, if available, `current-drink.json`. From the app's Python environment, run the following command.
