@@ -61,6 +61,48 @@ class RuntimeTests(TestCase):
         self.assertIn("<html", render_panel_html(t.rows, t.daily_summary(), {"connected": False}))
         t.close()
 
+    def test_delayed_filling_keeps_one_pour_across_restarts(self):
+        start = int(time.time()) - 900
+        for clock, stamp in (("relative", 3), ("absolute", start + 3)):
+            with self.subTest(clock=clock):
+                root = self.root / clock
+                t = DrinkTracker(root)
+                t.mark_pour(start)
+                t.sample(dict(ts=start, level=30, current_c=60))
+                t.close()
+
+                t = DrinkTracker(root)
+                t.feed_packet(bytes.fromhex(packet(stamp)["hex"]), start + 20)
+                self.assertEqual(len(t.all_rows()), 1)
+                t.mark_empty(start + 600)
+                t.close()
+
+                t = DrinkTracker(root)
+                self.addCleanup(t.close)
+                row, = t.all_rows()
+                self.assertEqual((row["anchor"], row["poured_ts"]), ("app", start))
+                self.assertEqual(row["start_level"], 30)
+                self.assertEqual(len(row["records"]), 1)
+                self.assertFalse(row["in_progress"])
+
+    def test_filling_before_app_and_next_pour(self):
+        start = int(time.time()) - 900
+        t = DrinkTracker(self.root)
+        self.addCleanup(t.close)
+        t.feed_packet(bytes.fromhex(packet(start + 2)["hex"]), start + 15)
+        t.mark_pour(start)
+        self.assertEqual(t.current.t0, start)
+        t.feed_packet(bytes.fromhex(packet(start + 600)["hex"]), start + 615)
+        self.assertEqual([r["poured_ts"] for r in t.all_rows()], [start, start + 600])
+
+    def test_unconfirmed_pour_does_not_absorb_a_later_refill(self):
+        start = int(time.time()) - 900
+        t = DrinkTracker(self.root)
+        self.addCleanup(t.close)
+        t.mark_pour(start)
+        t.feed_packet(bytes.fromhex(packet(start + 600)["hex"]), start + 615)
+        self.assertEqual([r["poured_ts"] for r in t.all_rows()], [start, start + 600])
+
     def test_no_disk_reads_on_render(self):
         t = DrinkTracker(self.root)
         t.mark_pour(time.time())

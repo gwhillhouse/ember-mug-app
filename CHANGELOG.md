@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.4
+
+- Keep one drink and its original pour time when the mug confirms a pour the app already detected. Leave previously saved drinks unchanged.
+- Test both event orders, clocked and relative records, restarts and separate refills.
+- Run the test suite, native macOS build, signature check and launcher self-test on GitHub for pushes to main and pull requests.
+
 ## 2.3.3
 
 - Show Standby consistently in the menu bar, mug picker, live readings and CLI. The mug sends zero for this state. Reserve Unknown for missing readings.

@@ -6,6 +6,10 @@ A small macOS menu bar app that shows what your Ember mug is doing and lets you 
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+## What changed in 2.3.4
+
+Drink Log now keeps one entry when the app detects a pour and the mug confirms it a few seconds later. The entry keeps the original pour time, even if the app restarts before confirmation. Existing history stays unchanged.
+
 ## What changed in 2.3.3
 
 The menu bar, live panel and CLI now show **Standby** when the mug reports that state. This update includes the 2.3.2 performance improvements.

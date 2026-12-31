@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 APP_NAME = "Ember Mug"
-__version__ = "2.3.3"
+__version__ = "2.3.4"
 BUNDLE_ID = "com.gwhillhouse.ember-mug"
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = SCRIPT_DIR / "config.json"

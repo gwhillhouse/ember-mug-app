@@ -76,7 +76,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLISTEOF
     <key>CFBundleDisplayName</key>         <string>$APP_NAME</string>
     <key>CFBundlePackageType</key>         <string>APPL</string>
     <key>CFBundleShortVersionString</key>  <string>$VERSION</string>
-    <key>CFBundleVersion</key>             <string>8</string>
+    <key>CFBundleVersion</key>             <string>9</string>
     <key>LSMinimumSystemVersion</key>      <string>12.0</string>
     <key>LSUIElement</key>                 <false/>  <!-- registered as a regular app (macOS needs that for the pairing dialog); the app hides its Dock icon itself -->
     <key>NSHighResolutionCapable</key>     <true/>

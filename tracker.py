@@ -20,6 +20,7 @@ DAILY_PATH = SUPPORT_DIR / "daily.json"
 
 LIQUID_STATES = {0: "Standby", 1: "Empty", 2: "Filling", 3: "Cold", 4: "Cooling", 5: "Heating", 6: "At target", 7: "Warm"}
 LIVE_LATENCY_S = 15  # live records arrive ~15-20 s after the event they describe
+POUR_MATCH_S = 180  # Match the app transition to the mug's record in either arrival order.
 EPOCH_MIN = 1_000_000_000  # a record t above this is an absolute Unix time: the mug has been given a clock (fc540006)
 NULL16 = 0x7FFF
 MUG_CAPACITY_ML = 414  # 14 oz Mug 2; level is 0-30
@@ -434,9 +435,14 @@ class DrinkTracker:
         if self.current is None:
             self.current = Drink()
         elif starts_new_drink(r, self.current.last_t):
-            # A backlog can carry several finished drinks; a live "filling" record means a fresh pour.
-            self.finalize("next pour", None)
-            self.current = Drink()
+            # The first Filling packet can confirm a pour already seen by the app.
+            # Use the mug clock when available so a late backlog keeps distinct pours.
+            event_ts = r.t if r.t > EPOCH_MIN else r.arrived - LIVE_LATENCY_S
+            confirms_pour = (not self.current.records and self.current.t0 is not None
+                             and abs(event_ts - self.current.t0) < POUR_MATCH_S)
+            if not confirms_pour:
+                self.finalize("next pour", None)
+                self.current = Drink()
         self._restored = False
         self.current.add(r)
 
@@ -444,7 +450,9 @@ class DrinkTracker:
         """The app saw the mug go Empty → Filling/Heating: the most trustworthy pour timestamp."""
         if self.current and self.current.records and self.current.ended_at is None:
             # If the current drink is young (< 3 min by its own clock) it IS this pour; otherwise a new one begins.
-            young = self.current.last_t < 180 and (self.current.t0 is None or abs(self.current.t0 - ts) < 180)
+            young = self.current.last_t < POUR_MATCH_S and (
+                self.current.t0 is None or abs(self.current.t0 - ts) < POUR_MATCH_S
+            )
             if not young:
                 self.finalize("next pour", ts)
                 self.current = Drink()
