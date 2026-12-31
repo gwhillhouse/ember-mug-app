@@ -20,7 +20,7 @@ python -m PyInstaller --noconfirm --windowed --onedir --name "Ember Mug" \
     --osx-bundle-identifier com.gwhillhouse.ember-mug --paths "$src" \
     --copy-metadata python-ember-mug --copy-metadata bleak --copy-metadata rumps \
     --collect-submodules bleak.backends.corebluetooth --hidden-import CoreBluetooth \
-    --hidden-import WebKit --icon NONE "$here/entry.py"
+    --hidden-import WebKit "$here/entry.py"
 
 mkdir image
 mv "dist/Ember Mug.app" image/
@@ -30,6 +30,8 @@ python - "$plist" "$version" <<'PY'
 import pathlib, plistlib, sys
 path = pathlib.Path(sys.argv[1])
 info = plistlib.loads(path.read_bytes())
+# Do not present the packager's default Python icon as an Ember Mug icon.
+info.pop("CFBundleIconFile", None)
 info.update(CFBundleShortVersionString=sys.argv[2], CFBundleVersion=sys.argv[2],
             NSHighResolutionCapable=True, LSUIElement=False,
             NSBluetoothAlwaysUsageDescription="Ember Mug connects to your mug to read its temperature and battery.")
