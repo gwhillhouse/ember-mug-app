@@ -53,7 +53,7 @@ trap 'hdiutil detach "$work/mounted" && rm -rf "$work"' EXIT
 mounted="$work/mounted/Ember Mug.app"
 exe="$mounted/Contents/MacOS/Ember Mug"
 codesign --verify --deep --strict "$mounted"
-lipo -verify_arch "$(uname -m)" "$exe"
+lipo "$exe" -verify_arch "$(uname -m)"
 export HOME="$work/home"
 unset PYTHONPATH PYTHONHOME
 "$exe" --self-test
