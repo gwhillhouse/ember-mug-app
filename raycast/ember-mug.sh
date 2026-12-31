@@ -17,6 +17,6 @@ PYTHON="${EMBER_MUG_PYTHON:-$HOME/.local/pipx/venvs/python-ember-mug/bin/python}
 [ -x "$PYTHON" ] || PYTHON="python3"
 
 if [ -n "$1" ]; then
-    "$PYTHON" "$APP_DIR/ember_mug_app.py" --set-temp "$1" >/dev/null && sleep 1
+    "$PYTHON" "$APP_DIR/ember_mug_app.py" --mug "${EMBER_MUG_ID:-primary}" --set-temp "$1" >/dev/null && sleep 1
 fi
-"$PYTHON" "$APP_DIR/ember_mug_app.py" --status --brief 2>&1
+"$PYTHON" "$APP_DIR/ember_mug_app.py" --mug "${EMBER_MUG_ID:-primary}" --status --brief 2>&1

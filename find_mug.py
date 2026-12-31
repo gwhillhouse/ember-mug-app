@@ -6,24 +6,20 @@
 # ]
 # ///
 """
-Find your Ember mug and (optionally) write its address into config.json.
+Find Ember mugs and display their addresses.
 
     uv run find_mug.py          # looks for a mug already paired with this Mac
     uv run find_mug.py --pair   # looks for a mug in pairing mode (blue flashing LED)
 
-You normally don't need this: the app scans by name and saves the address
-itself. It's here for troubleshooting.
+Use Add Mug in the app to register a specific device.
 """
 
 import asyncio
-import json
 import sys
-from pathlib import Path
 
 from ember_mug.scanner import discover_devices, find_device
 from ember_mug.utils import get_model_info_from_advertiser_data
 
-CONFIG_PATH = Path(__file__).parent / "config.json"
 
 
 async def main() -> int:
@@ -48,17 +44,7 @@ async def main() -> int:
         print(f"✅ {device.name or 'Ember device'} — {model.name}")
         print(f"   Address: {device.address}")
 
-    device = found[0][0]
-    if input("\nSave this address to config.json? [Y/n] ").strip().lower() in ("", "y", "yes"):
-        config = {}
-        if CONFIG_PATH.exists():
-            try:
-                config = json.loads(CONFIG_PATH.read_text())
-            except json.JSONDecodeError:
-                pass
-        config["mug_address"] = device.address
-        CONFIG_PATH.write_text(json.dumps(config, indent=2) + "\n")
-        print(f"📝 Wrote {CONFIG_PATH}")
+    print("Use Add Mug in the app to register a device.")
     return 0
 
 

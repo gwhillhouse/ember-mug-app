@@ -1,5 +1,7 @@
 {
   "mug_address": "",
+  "nickname": "",
+  "capacity_ml": null,
   "temperature_unit": "F",
   "menu_icon": "",
   "presets_f": {

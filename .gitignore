@@ -39,3 +39,24 @@ Claude outputs/
 *.v[0-9]*.sh
 *.v[0-9]*.txt
 *.bak
+
+# Private mug data, diagnostic captures and local installers
+*.sqlite3*
+*.jsonl
+*.jsonl.[0-9]*
+gatt.json
+diagnostics.json
+primary-address.json
+last-seen.json
+status.json
+current-drink.json
+daily.json
+drink-log.html
+app.lock
+archived.json
+command.json
+commands/
+mugs/
+Ember-backup.*/
+Ember-*.bundle
+Ember-*.zip

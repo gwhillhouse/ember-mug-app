@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.3.3
+
+- Show Standby consistently in the menu bar, mug picker, live readings and CLI. The mug sends zero for this state. Reserve Unknown for missing readings.
+
+## 2.3.2
+
+- Refresh the visible panel once a second and reuse unchanged content. Read only the fields needed for each mug in the picker.
+- Load recent readings and cups at startup. Open the complete archive on demand for Drink Log. The SQLite format is unchanged.
+- Buffer packet writes, avoid repeated scans of long drinks and report failed capture writes in the panel.
+- Separate native views from menu logic. Add a release check and a benchmark that verifies equivalent output against 2.3.1.
+- Remove device identifiers from the connection guide and exclude local captures and history from Git.
+
+## 2.3.1
+
+- Prevent duplicate live controllers while allowing CLI clients and simulators. Migrate existing login items to the verified launcher at native startup.
+- Stage and verify the native executable, app imports and signing before switching bundles. Remove the legacy shell fallback.
+- Cache advertised hardware models by device, discover renamed mugs by service, and skip unavailable name operations.
+- Interrupt scans at handoff, restore expired sessions without waiting for a UI callback, and disconnect on transport errors.
+- Limit stalled-charge warnings to sustained empty-mug observations below 95%.
+
+## 2.3.0
+
+- Try five simulated mugs or replay 24 hours in 30 seconds in isolated temporary storage.
+- Identify, archive, restore and replace mugs while keeping each device’s history separate.
+- Edit presets, overnight schedules, alert thresholds and capacity in a native macOS form. Detect capacity from model data where available.
+- Verify temperature and LED changes by reading the mug. Add CLI confirmation, connection diagnostics and last known battery and contact time.
+
+## 2.2.0
+
+- Add and monitor multiple mugs concurrently. Keep the primary mug’s history in place and give each additional mug independent settings and storage.
+- Switch between mugs from a shared panel. Show live fill level, temperature, battery and per-mug trends. Adjust alerts, units and schedules independently.
+- Introduce --list-mugs and --mug for control and reporting. Require explicit targeting for multi-mug control commands. Make find_mug.py read-only.
+
+## 2.1.0
+
+- Check the saved mug among macOS connections before scanning. Report the connection phase in status.json.
+- Import existing readings and drinks into SQLite, restore open drinks and save checkpoints on a background worker.
+- Reuse drink snapshots, coalesce redraws and group packets. Queue CLI commands individually and rotate diagnostic captures.
+- Split the app into UI, Bluetooth, tracking, storage, scheduling and CLI modules. Add regression tests and a benchmark against the earlier tracker.
+
+### Fixed
+- **The mug is now paired on macOS.** Before, the mug connected but macOS never stored a pairing, so it only reconnected while in pairing mode. macOS pairs when a protected value is read (the app does this on connect) and then asks the user to confirm with a "Connection Request" dialog, but only shows it to a signed app bundle registered as a regular app. The bundle now has a native launcher that runs Python in its own process and is no longer marked `LSUIElement` (the app still hides its Dock icon in code).
+- Once the mug is paired, macOS keeps its own connection to it and the mug stops advertising, so a scan can't see it. The app now also looks among the devices macOS already holds connected, and attaches to the mug there.
+
+### Changed
+- `build_app.sh` needs the Xcode Command Line Tools to build the native launcher; without them it falls back to the old bash launcher.
+
 ## 2.0.0 — 2026-09-15
 
 A rewrite of the app around push updates, with onboarding, an instrument-panel popover, and the mug's own drink log.
