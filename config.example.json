@@ -4,6 +4,7 @@
   "capacity_ml": null,
   "temperature_unit": "F",
   "menu_icon": "",
+  "menu_bar_fields": null,
   "presets_f": {
     "Cold": 120,
     "Warm": 130,

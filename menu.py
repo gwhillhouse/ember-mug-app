@@ -10,8 +10,8 @@ from datetime import datetime, timedelta
 from typing import Optional, Any
 from settings import (APP_NAME, __version__, MIN_TEMP_C, MAX_TEMP_C, MIN_TEMP_F,
                       MAX_TEMP_F, SUPPORT_DIR, LOG_PATH, CONFIG_PATH,
-                      LED_COLOURS, c_to_f, f_to_c, load_config, log, read_status_file,
-                      setup_logging, repair_login, set_login_item, login_item_installed)
+                      LED_COLOURS, c_to_f, f_to_c, log, read_status_file,
+                      setup_logging, stepped_target, repair_login, set_login_item, login_item_installed)
 from scheduler import schedule_rule_for
 from runtime import RenderGate, Persistence
 from storage import atomic_json
@@ -20,7 +20,9 @@ from mug_ble import BluetoothSession, Phase, scan_mugs
 from profiles import Profiles
 from diagnostics import report
 from simulator import SCENARIOS
+import menu_display
 import preferences
+import updates
 import dashboard
 import rumps
 from ember_mug.consts import LiquidState, TemperatureUnit
@@ -50,9 +52,9 @@ class EmberMenuBar(rumps.App):
         self.selected = None
         self.in_settings = False
         self._popover = self._setup_controller = None
-        self.icon_text = load_config(self.profiles.primary)["menu_icon"].strip()
-        self.prefix = f"{self.icon_text} " if self.icon_text else "Ember "
-        super().__init__(APP_NAME, title=self.prefix.strip(), quit_button=None)
+        self._status_button = self._cup_image = None
+        self._has_symbol = None
+        super().__init__(APP_NAME, title="Ember", quit_button=None)
         self.login_item = rumps.MenuItem("Start at Login", callback=self.toggle_login_item)
         self.login_item.state = int(login_item_installed())
         self.anchor = "Simulator" if self.profiles.simulated else "Add Mug…"
@@ -62,7 +64,13 @@ class EmberMenuBar(rumps.App):
                            rumps.MenuItem("Replay a Day in 30 Seconds", callback=lambda _: self.launch_demo(True))]],
             self.login_item, rumps.MenuItem("Open Log", callback=self.open_log)]
         self.archive_menu = rumps.MenuItem("Archived Mugs")
-        self.menu = tools + [self.archive_menu, rumps.separator, rumps.MenuItem("Quit", callback=self.quit, key="q")]
+        self.checking_updates = False
+        self.menu = tools + [
+            self.archive_menu, rumps.separator,
+            rumps.MenuItem("Settings…", callback=self.settings, key=","),
+            rumps.MenuItem("Check for Updates…", callback=self.check_for_updates),
+            rumps.separator, rumps.MenuItem("Quit", callback=self.quit, key="q"),
+        ]
         self.refresh_archives()
         for profile in self.profiles.items.values():
             self.attach(profile)
@@ -70,6 +78,47 @@ class EmberMenuBar(rumps.App):
         self._startup_timer.start()
         self._panel_timer = rumps.Timer(self.refresh_visible, 1)
         self._panel_timer.start()
+
+    def settings(self, _):
+        if self.selected:
+            self.controllers[self.selected].edit_preferences(None)
+        elif not self.profiles.simulated:
+            self.open_setup(None)
+        else:
+            rumps.alert("No mug selected", "Restore a mug from Archived Mugs to edit its settings.")
+
+    def check_for_updates(self, _):
+        if self.checking_updates:
+            return
+        self.checking_updates = True
+        item = self.menu["Check for Updates…"]
+        item.title = "Checking for Updates…"
+
+        def run():
+            try:
+                latest = updates.check()
+            except Exception:
+                log.warning("Release check failed", exc_info=True)
+                AppHelper.callAfter(self._checked, item, None, True)
+            else:
+                AppHelper.callAfter(self._checked, item, latest, False)
+
+        threading.Thread(target=run, name="ember-updates", daemon=True).start()
+
+    def _checked(self, item, latest, failed):
+        self.checking_updates = False
+        item.title = "Check for Updates…"
+        if failed:
+            title = "Couldn’t check for updates"
+            message = "Check your connection or view the latest release on GitHub."
+        elif latest:
+            title = f"Ember Mug {latest} is available"
+            message = f"You’re using {__version__}. View the release on GitHub to download the update."
+        else:
+            rumps.alert("You’re up to date", f"Ember Mug {__version__} is installed.")
+            return
+        if rumps.alert(title, message, ok="View Release", cancel="Later") == 1:
+            subprocess.Popen(["open", updates.RELEASES])
 
     def refresh_visible(self, _):
         if self._popover and not self.in_settings and self._popover.popover.isShown():
@@ -147,13 +196,29 @@ class EmberMenuBar(rumps.App):
         controller.start()
 
     def update_title(self):
-        if not self.selected:
-            self.title = "Demo" if self.profiles.simulated else "Ember"
-        if self.selected:
-            active = self.controllers[self.selected]
-            label = active.profile.label[:12] + " " if len(self.controllers) > 1 else ""
-            self.title = ("Demo · " if self.profiles.simulated else self.prefix) + label + active.title
-
+        active = self.controllers.get(self.selected)
+        if active is None:
+            symbol, text = True, "Demo" if self.profiles.simulated else "Ember"
+            description = APP_NAME
+        else:
+            symbol, text = menu_display.format_item(
+                active.config["menu_bar_fields"], active.config["menu_icon"].strip(),
+                active.profile.label, active.use_f, active.menu_reading(),
+                multiple=len(self.controllers) > 1, simulated=self.profiles.simulated)
+            description = f"{active.profile.label} · {active.title}"
+        button = self._status_button
+        if button is not None:
+            if symbol != self._has_symbol:
+                button.setImage_(self._cup_image if symbol else None)
+                self._has_symbol = symbol
+            # NSImageLeft, NSImageOnly or NSNoImage. Restore text after icon-only mode.
+            button.setImagePosition_((2 if text else 1) if symbol and self._cup_image is not None else 0)
+            button.setToolTip_(description)
+            button.setAccessibilityLabel_(description)
+        if symbol and self._cup_image is None:
+            text = ("Ember " + text).strip()
+        if text != self.title:
+            self.title = text
 
     def panel_html(self):
         if not self.selected:
@@ -172,7 +237,6 @@ class EmberMenuBar(rumps.App):
             mug.item.state = int(mug.profile.key == key)
         self.update_title()
         if self._popover:
-            self._popover.restore_y = 0
             if self._popover.popover.isShown():
                 self._popover.reload()
             else:
@@ -201,7 +265,8 @@ class EmberMenuBar(rumps.App):
             return
         if action == "settings":
             self.in_settings = True
-        elif self.in_settings and action in ("archive", "replace", "editor"):
+        elif action == "editor" or (self.in_settings and action in ("archive", "replace")):
+            self.in_settings = False
             if self._popover:
                 self._popover.popover.performClose_(None)
             if action == "archive":
@@ -237,6 +302,13 @@ class EmberMenuBar(rumps.App):
         elif controller.connected and not controller.paused_until:
             if action == "heating-off":
                 controller.heating_off(None)
+            elif action in ("step/up", "step/down"):
+                if controller.command_result.get("state") == "pending":
+                    return
+                current = getattr(controller.data, "target_temp", None)
+                value = stepped_target(current, controller.use_f, action[5:])
+                if value is not None:
+                    controller.set_target_c(value)
             elif action.startswith("set-temp/"):
                 value = action.removeprefix("set-temp/")
                 for preset in controller.config["presets_f"].values():
@@ -295,18 +367,11 @@ class EmberMenuBar(rumps.App):
         if item is None:
             return
         timer.stop()
-        if not self.icon_text:
-            try:
-                image = NSImage.imageWithSystemSymbolName_accessibilityDescription_("cup.and.saucer.fill", APP_NAME)
-                if image is not None:
-                    image.setTemplate_(True)
-                    button = item.button()
-                    button.setImage_(image)
-                    button.setImagePosition_(2)  # NSImageLeft
-                    self.prefix = ""
-                    self.update_title()
-            except Exception as e:  # noqa: BLE001
-                log.debug("Could not install symbol icon: %s", e)
+        self._status_button = item.button()
+        self._cup_image = NSImage.imageWithSystemSymbolName_accessibilityDescription_("cup.and.saucer.fill", APP_NAME)
+        if self._cup_image is not None:
+            self._cup_image.setTemplate_(True)
+        self.update_title()
         if HAVE_WEBKIT:
             try:
                 self._popover = PopoverController.alloc().initWithApp_(self)
@@ -474,7 +539,7 @@ class MugController(BluetoothSession):
         self.rules_menu.update(schedule_menu)
 
     def edit_preferences(self, _):
-        values = preferences.edit(self.profile)
+        values = preferences.edit(self.profile, len(self.host.controllers) > 1)
         if values is not None:
             old = self.config.copy()
             self.config.update(values)
@@ -484,6 +549,8 @@ class MugController(BluetoothSession):
                 self.config.update(old)
                 rumps.alert("Could not save settings", str(exc))
                 return
+            if old["temperature_unit"] != self.config["temperature_unit"] and self.connected and self.config["sync_unit_to_mug"]:
+                self._submit(self._sync_unit())
             self.persistence.submit(self.tracker.set_capacity, self.profile.capacity, refresh=True)
             self.build_choices()
             self._refresh_settings_marks()
@@ -802,6 +869,22 @@ class MugController(BluetoothSession):
                 current_f=round(c_to_f(data.current_temp), 1),
             )
         return snap
+
+    def menu_reading(self):
+        """Read only the current telemetry. Never use stale values during a handoff."""
+        data = self.data
+        if not self.connected or not data or self.paused_until:
+            offline = "on phone" if self.paused_until else "…" if "…" in self.status_text else "--"
+            return dict(connected=False, offline=offline)
+        return dict(
+            connected=True, current_c=data.current_temp, target_c=data.target_temp,
+            liquid_state=data.liquid_state.name.lower() if data.liquid_state is not None else None,
+            liquid_state_label=liquid_state_label(data.liquid_state),
+            battery_percent=data.battery.percent if data.battery else None,
+            charging=bool(data.battery and data.battery.on_charging_base),
+            liquid_level_percent=min(100, max(0, data.liquid_level / 30 * 100)) if data.liquid_level is not None else None,
+            eta_seconds=self.eta_seconds,
+        )
 
     def _panel_status(self, data):
         snap = self._navigation_status(data)

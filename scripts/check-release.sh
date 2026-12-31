@@ -25,6 +25,8 @@ export CLANG_MODULE_CACHE_PATH="$stage/clang"
 ./build_app.sh
 app="$HOME/Applications/Ember Mug.app"
 codesign --verify --strict "$app"
+icon="$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")"
+[[ "$icon" == "Ember.icns" && -s "$app/Contents/Resources/$icon" ]]
 version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
 [[ "$("$python" ember_mug_app.py --version)" == "Ember Mug $version" ]]
 "$app/Contents/MacOS/ember-launcher" --self-test

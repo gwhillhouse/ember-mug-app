@@ -1,4 +1,6 @@
-# Ember Mug Menu Bar App 🫖
+<img src="docs/images/app-icon.png" width="88" alt="Graphite mug with a red indicator light">
+
+# Ember Mug for Mac
 
 A small macOS menu bar app that shows what your Ember mug is doing and lets you control it — no phone required.
 
@@ -14,13 +16,32 @@ Check **Apple menu → About This Mac** if you're unsure. Choose Apple Silicon f
 
 1. Quit any running copy of Ember Mug. Open the downloaded disk image and drag **Ember Mug** to **Applications**.
 2. Eject the disk image. Open **Ember Mug** from Applications and allow Bluetooth access. Look for the cup in the menu bar.
-3. For a new mug, disconnect it from your phone, hold the mug's button until the light pulses blue, then choose **Scan → Save & Connect**. Accept the Mac's connection request.
+3. For a new mug, disconnect it from your phone, hold the mug's button until the light pulses blue, then choose **Scan for Mugs → Save & Connect**. Accept the Mac's connection request.
 
 **First launch.** These builds are ad-hoc signed and have not been notarized by Apple. If macOS cannot verify the developer, check the download source and read [Apple’s guidance](https://support.apple.com/en-us/102445). Only if you trust the download, use **System Settings → Privacy & Security → Open Anyway** for this app.
 
 **Upgrading.** Replace the previous app in the same Applications folder. If you built it from source, choose **Import Settings** on first launch and select the old project's `config.json` to keep your presets. The app copies matching settings and keeps your drink history in place. **Use Defaults** keeps the mug and history with fresh preferences. Subsequent updates reuse the saved settings.
 
 Prefer to build it yourself? See [Install from source](#install-from-source).
+
+## What changed in 2.4.0
+
+Click the menu bar cup for a smaller panel that follows the Mac’s appearance. Adjust an active target with **−** and **+**, or choose a preset to start heating. The mug confirms the setting. Expand **Temperature & recent cups** to see the trace and your last five cups.
+
+Press **⌘,** with the panel open or right-click the cup and choose **Settings…**. The native window has separate **General**, **Menu Bar**, **Presets** and **Schedule** tabs for the selected mug. The new app icon and shorter setup window make first launch easier to follow.
+
+Right-click the cup and choose **Check for Updates…** to compare your version with the latest stable GitHub release. This sends a request to GitHub with the installed version. No mug identifiers, settings or drink records are included. You choose whether to open the release page and download an installer.
+
+### Choose what appears in the menu bar
+
+Open **Settings → Menu Bar** for the selected mug. **Automatic** shows the temperature and heating direction, or a state such as Empty. It adds a name when several mugs are connected to the app. **Icon only** saves space. **Custom** lets you mix the icon, mug name, current temperature, target, heating state, battery, fill level and estimated time to target. Use text or an emoji in place of the cup if you like.
+
+The preview uses sample readings and changes as you edit. Choose **Save** to apply the layout to this mug. Hover over the menu bar item to see its name and status even in icon-only mode.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-dark.png">
+  <img src="docs/images/menu-bar-light.png" width="476" alt="Sample Mac layouts from icon only to current and target temperature with battery">
+</picture>
 
 ## What changed in 2.3.4
 
@@ -32,7 +53,7 @@ The menu bar, live panel and CLI now show **Standby** when the mug reports that 
 
 ## Performance in 2.3.2
 
-The open panel checks for updates every second. It reuses the previous page when the readings, settings and history are unchanged. At startup, each mug loads a week of history and enough older entries for its last chart and five most recent cups. **Drink Log** still opens the entire archive. Upgrading from 2.3.1 requires no database conversion.
+The open panel checks for new mug readings every second. It reuses the previous page when the readings, settings and history are unchanged. At startup, each mug loads a week of history and enough older entries for its last chart and five most recent cups. **Drink Log** still opens the entire archive. Upgrading from 2.3.1 requires no database conversion.
 
 ## Reliability and startup
 
@@ -61,7 +82,7 @@ The optional count accepts 1–20. Simulation uses generated readings and the no
 ## Managing a mug
 
 - **Flash LED** identifies the selected mug with two blue and amber cycles, then restores its prior colour. Check the label and device suffix before changing settings.
-- **Mug settings → Edit presets, schedule & capacity** opens the macOS editor. Fill empty rows to add entries or clear a whole row to remove it. Overnight rules are supported. Overlapping rules are rejected. Temperatures are stored to the nearest °F. Set the battery threshold and untouched reminder in the same editor.
+- **Mug settings → Open Settings…** opens the macOS editor. Fill empty rows to add entries or clear a whole row to remove it. Overnight rules are supported. Overlapping rules are rejected. Temperatures are stored to the nearest °F. Set the battery threshold and untouched reminder in the same editor.
 - The app remembers the last known model capacity. If unknown, it estimates 414 ml. Enter a capacity in ml to override this, or clear the field for automatic sizing. Completed drinks retain their recorded estimates.
 - **Archive mug** disconnects it and retains its history. Right-click the cup and open **Archived Mugs** to view the log or restore the device.
 - **Replace mug** pairs another device, copies preferences and archives the old one. The new mug starts a separate history and detects its own capacity. Use its new ID in scripts. Archived IDs remain available for reports.
@@ -143,6 +164,7 @@ The downloaded app keeps its primary settings in `~/Library/Application Support/
 | `capacity_ml` | `null` | Manual size in ml. Leave blank in the editor for automatic detection. |
 | `nickname` | `""` | Display name on this Mac. |
 | `temperature_unit` | `"F"` | `"F"` or `"C"`; also switchable from the menu. |
+| `menu_bar_fields` | `null` | Automatic. Custom layouts use a list containing any of `icon`, `name`, `current`, `target`, `state`, `battery`, `level`, `eta`. |
 | `menu_icon` | `""` | Blank = system cup icon (SF Symbol). Set text/emoji (e.g. `"🫖"`) to use that instead. |
 | `presets_f` | Cold 120 … Very Hot 145 | Label → °F for the Set Temperature menu (120–145 °F is the mug's range). |
 | `full_refresh_seconds` | `60` | How often to re-read everything, in addition to push events. |
@@ -174,15 +196,17 @@ The app checkpoints the current drink and continues exporting current-drink.json
 For a hardware check, pair two mugs, flash one and confirm the other stays unchanged. Change a target and check the device reading. Disconnect one and verify the other keeps reporting. Restore the connection and check the last-seen display and both drink histories. Verify schedule editing and archived log access after relaunch.
 
 
-- `menu.py` coordinates mug controllers, `views.py` owns native windows and the popover, `dashboard.py` builds HTML, and `cli.py` handles commands.
+- `menu.py` coordinates mug controllers, `views.py` owns native windows and the popover, `dashboard.py` builds HTML, `settings_window.py` presents the settings editor, and `cli.py` handles commands.
 - `mug_ble.py` handles connection state and events. `scheduler.py` resolves time windows.
 - `runtime.py` serializes background writes and coalesces redraws. `tracker.py` decodes drink records, `history.py` handles graph samples and `storage.py` owns SQLite, exports and the command queue.
 
 Run `./scripts/check-release.sh` on macOS to test a temporary build, the launcher and its signature. The check uses a temporary home directory. Your installed app and data stay in place.
 
+On a Mac with a desktop session, run `PYTHONPATH=. python scripts/check-interface.py /tmp/ember-preview` to test native windows, unit conversion, setup retries and live updates. It writes interface previews using only simulated readings.
+
 ### Packaging a release
 
-From **Actions → Mac downloads → Run workflow**, choose `main` and enter an existing release tag such as `v2.3.4`. The workflow uses the packaging scripts from `main` and the app code from the tag. It builds and mounts both disk images, checks their signatures, tests the embedded runtimes and then attaches both images and `SHA256SUMS.txt` to the release. Existing assets are never overwritten.
+From **Actions → Mac downloads → Run workflow**, choose `main` and enter an existing release tag such as `v2.4.0`. The workflow uses the packaging scripts from `main` and the app code from the tag. It builds and mounts both disk images, checks their signatures, tests the embedded runtimes and then attaches both images and `SHA256SUMS.txt` to the release. Existing assets are never overwritten.
 
 ### Developer ID and notarization
 
@@ -191,17 +215,17 @@ The Mac downloads workflow produces **ad-hoc signed** builds. To rehearse a rele
 For distribution with Developer ID, use a trusted Mac with Python 3.11+, Apple's command line tools, a [Developer ID Application identity](https://developer.apple.com/help/account/certificates/create-developer-id-certificates) and its private key. Keep the identity and notary credentials in Keychain. Download both disk images and the checksum list from the same trusted build. Check the release tag and digests before signing.
 
 ```bash
-gh release download v2.3.4 --dir dist/input-2.3.4 -p 'Ember-Mug-*.dmg' -p SHA256SUMS.txt
-python3 macos/notarize.py 2.3.4 dist/input-2.3.4 --check
+gh release download v2.4.0 --dir dist/input-2.4.0 -p 'Ember-Mug-*.dmg' -p SHA256SUMS.txt
+python3 macos/notarize.py 2.4.0 dist/input-2.4.0 --check
 
 # One-time interactive setup. Follow Apple's credential prompts.
 xcrun notarytool store-credentials ember-notary
 
 # Replace YOUR_TEAM_ID with the team that issued the certificate.
-python3 macos/notarize.py 2.3.4 dist/input-2.3.4 --team YOUR_TEAM_ID
+python3 macos/notarize.py 2.4.0 dist/input-2.4.0 --team YOUR_TEAM_ID
 ```
 
-The final command signs the embedded libraries, Python framework, app and disk images. It submits each disk image to Apple, prints the decision log, staples accepted tickets and checks Gatekeeper. Only after both pass does it save the results and new checksums in `dist/input-2.3.4/notarized-2.3.4/`. Test both on clean Macs before publishing. The command leaves the original downloads and GitHub release intact. See [Apple's distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
+The final command signs the embedded libraries, Python framework, app and disk images. It submits each disk image to Apple, prints the decision log, staples accepted tickets and checks Gatekeeper. Only after both pass does it save the results and new checksums in `dist/input-2.4.0/notarized-2.4.0/`. Test both on clean Macs before publishing. The command leaves the original downloads and GitHub release intact. See [Apple's distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
 
 ### Comparing releases
 

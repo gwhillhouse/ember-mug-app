@@ -19,8 +19,6 @@ from AppKit import (
     NSFont,
     NSFontAttributeName,
     NSForegroundColorAttributeName,
-    NSImage,
-    NSImageSymbolConfiguration,
     NSImageView,
     NSMakeRect,
     NSPopUpButton,
@@ -36,7 +34,7 @@ from PyObjCTools import AppHelper
 import objc
 
 try:
-    from AppKit import NSAppearance, NSPopover, NSScreen, NSViewController
+    from AppKit import NSPopover, NSScreen, NSViewController
     from WebKit import WKWebView, WKWebViewConfiguration
 
     HAVE_WEBKIT = True
@@ -111,7 +109,9 @@ class SetupWindowController(NSObject):
             return None
         self.app = app
         self.found: list[tuple[Any, Any]] = []
-        W, H = 560, 680
+        self.replacing = None
+        self.scan_generation = 0
+        W, H = 510, 570
         self.window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(0, 0, W, H), WINDOW_STYLE, NSBackingStoreBuffered, False
         )
@@ -121,17 +121,13 @@ class SetupWindowController(NSObject):
         v = self.window.contentView()
         secondary = NSColor.secondaryLabelColor()
 
-        # --- header: big cup icon, title, subtitle ---
-        icon_view = NSImageView.alloc().initWithFrame_(NSMakeRect(24, H - 84, 56, 56))
-        icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_("cup.and.saucer.fill", APP_NAME)
-        if icon is not None:
-            config = NSImageSymbolConfiguration.configurationWithPointSize_weight_(46, 0)
-            icon_view.setImage_(icon.imageWithSymbolConfiguration_(config))
-            icon_view.setContentTintColor_(NSColor.controlAccentColor())
+        icon_view = NSImageView.alloc().initWithFrame_(NSMakeRect(22, H - 76, 60, 60))
+        icon_view.setImage_(NSApplication.sharedApplication().applicationIconImage())
+        icon_view.setAccessibilityLabel_(APP_NAME)
         v.addSubview_(icon_view)
-        self.heading = make_label("Add a mug", 96, H - 60, 440, 30, bold=True, size=22)
+        self.heading = make_label("Add a mug", 96, H - 49, W - 118, 30, bold=True, size=22)
         v.addSubview_(self.heading)
-        subtitle = make_label("Other mugs will stay connected while you pair this one.", 96, H - 82, 440, 20)
+        subtitle = make_label("Other mugs will stay connected while you pair this one.", 96, H - 71, W - 118, 20)
         subtitle.setTextColor_(secondary)
         self.subtitle = subtitle
         v.addSubview_(subtitle)
@@ -140,32 +136,32 @@ class SetupWindowController(NSObject):
         def add_step(number: int, top: float, title: str, body: str, body_height: float):
             badge = StepBadge.alloc().initWithFrame_number_(NSMakeRect(24, top - 28, 26, 26), number)
             v.addSubview_(badge)
-            v.addSubview_(make_label(title, 62, top - 26, 470, 22, bold=True, size=14))
-            text = make_wrapping_label(body, 62, top - 30 - body_height, 470, body_height)
+            v.addSubview_(make_label(title, 62, top - 26, W - 86, 22, bold=True, size=14))
+            text = make_wrapping_label(body, 62, top - 26 - body_height, W - 86, body_height)
             text.setTextColor_(secondary)
             v.addSubview_(text)
             return badge
 
         self.badges = [
-            add_step(1, H - 110, "Turn off Bluetooth on your phone",
-                     "The mug talks to one device at a time, and the Ember app will keep grabbing it while you set this up.", 34),
-            add_step(2, H - 186, "Put the new mug in pairing mode",
-                     "Hold the button on the bottom of the mug for 5–7 seconds until the LED pulses blue. Keep it nearby. "
-                     "After you save, choose Connect if macOS asks to pair.", 54),
-            add_step(3, H - 350, "Scan and choose your mug",
-                     "Only new mugs appear. If two look alike, put just one into pairing mode.", 34),
+            add_step(1, H - 91, "Disconnect the mug from your phone",
+                     "Your mug can connect to one device at a time.", 22),
+            add_step(2, H - 148, "Wait for a blue pulse",
+                     "Hold the button underneath the mug for 5–7 seconds, until the light pulses blue. Keep the mug near your Mac.", 38),
+            add_step(3, H - 224, "Find your mug",
+                     "Choose a mug below, then save. If macOS asks, click Connect.", 24),
         ]
-        v.addSubview_(make_button("Open Bluetooth Settings…", 62, H - 308, 200, 28, self, "openBluetooth:"))
-        self.scan_button = make_button("Scan for Mugs", 62, H - 448, 140, 28, self, "scan:")
+        self.scan_button = make_button("Scan for Mugs", 56, H - 309, 130, 30, self, "scan:")
         v.addSubview_(self.scan_button)
-        self.spinner = NSProgressIndicator.alloc().initWithFrame_(NSMakeRect(210, H - 444, 18, 18))
+        self.spinner = NSProgressIndicator.alloc().initWithFrame_(NSMakeRect(190, H - 302, 16, 16))
         self.spinner.setStyle_(1)  # spinning
         self.spinner.setControlSize_(1)  # small
         self.spinner.setDisplayedWhenStopped_(False)
         v.addSubview_(self.spinner)
-        self.status_label = make_label("", 234, H - 446, 302, 20)
+        self.status_label = make_wrapping_label("", 62, H - 353, W - 84, 38)
         self.status_label.setTextColor_(secondary)
         v.addSubview_(self.status_label)
+
+        v.addSubview_(make_button("Bluetooth Settings…", W - 194, H - 309, 174, 30, self, "openBluetooth:"))
 
         # --- "Your mug" group ---
         box = NSBox.alloc().initWithFrame_(NSMakeRect(24, 66, W - 48, 138))
@@ -177,12 +173,14 @@ class SetupWindowController(NSObject):
 
         c.addSubview_(make_label("Mug", 12, 74, 60, 20))
         self.device_popup = NSPopUpButton.alloc().initWithFrame_pullsDown_(NSMakeRect(76, 70, cw - 88, 28), False)
+        self.device_popup.setAccessibilityLabel_("Mug")
         self.device_popup.addItemWithTitle_("Scan to find your mug")
         self.device_popup.setEnabled_(False)
         c.addSubview_(self.device_popup)
 
         c.addSubview_(make_label("Units", 12, 36, 60, 20))
         self.unit_control = NSSegmentedControl.alloc().initWithFrame_(NSMakeRect(76, 33, 110, 24))
+        self.unit_control.setAccessibilityLabel_("Temperature unit")
         self.unit_control.setSegmentCount_(2)
         self.unit_control.setLabel_forSegment_("°F", 0)
         self.unit_control.setLabel_forSegment_("°C", 1)
@@ -193,15 +191,18 @@ class SetupWindowController(NSObject):
 
         c.addSubview_(make_label("Name", 214, 36, 50, 20))
         self.name_field = NSTextField.alloc().initWithFrame_(NSMakeRect(262, 33, cw - 274, 24))
-        self.name_field.setPlaceholderString_("Optional")
+        self.name_field.setPlaceholderString_("Desk, Kitchen…")
+        self.name_field.setAccessibilityLabel_("Optional display name")
         c.addSubview_(self.name_field)
-        hint = make_label("Choose a name for this Mac, such as Desk or Kitchen. This leaves the Bluetooth name unchanged.", 12, 8, cw - 24, 18, size=10)
+        hint = make_label("The optional name only appears on this Mac.", 12, 8, cw - 24, 18, size=12)
         hint.setTextColor_(secondary)
         c.addSubview_(hint)
 
         # --- footer ---
-        v.addSubview_(make_button("Cancel", W - 254, 20, 100, 32, self, "cancel:"))
-        self.save_button = make_button("Save & Connect", W - 150, 20, 126, 32, self, "save:")
+        cancel = make_button("Cancel", W - 264, 20, 100, 32, self, "cancel:")
+        cancel.setKeyEquivalent_("\x1b")
+        v.addSubview_(cancel)
+        self.save_button = make_button("Save & Connect", W - 164, 20, 144, 32, self, "save:")
         self.save_button.setKeyEquivalent_("\r")
         self.save_button.setEnabled_(False)
         v.addSubview_(self.save_button)
@@ -210,50 +211,81 @@ class SetupWindowController(NSObject):
 
     @objc.python_method
     def show(self, replacing=None) -> None:
+        if self.window.isVisible() and self.replacing == replacing:
+            show_window(self.window)
+            return
+        self.scan_generation += 1
         self.replacing = replacing
         old = self.app.profiles.items.get(replacing)
-        self.heading.setStringValue_(f"Replace {old.label}" if old else "Add a mug")
+        self.heading.setStringValue_("Replace a mug" if old else "Add a mug")
         self.window.setTitle_("Replace Mug" if old else "Add Ember Mug")
-        self.subtitle.setStringValue_("Save to archive the old log and copy settings to the new mug." if old
-                                     else "Other mugs will stay connected while you pair this one.")
+        self.subtitle.setStringValue_("Keep the settings and archive the previous drink log." if old
+                                     else "Connect over Bluetooth to see the temperature here.")
         self.unit_control.setSelectedSegment_(1 if old and old.config["temperature_unit"] == "C" else 0)
-        if self.scan_button.isEnabled():
-            self.name_field.setStringValue_(old.label if old else "")
-            self.found = []
-            self.device_popup.removeAllItems()
-            self.device_popup.addItemWithTitle_("Scan to find your mug")
-            self.device_popup.setEnabled_(False)
-            self.save_button.setEnabled_(False)
-            self.status_label.setStringValue_("")
-            for badge in self.badges:
-                badge.set_done(False)
+        self.name_field.setStringValue_(old.label if old else "")
+        self.found = []
+        self.device_popup.removeAllItems()
+        self.device_popup.addItemWithTitle_("Scan to find your mug")
+        self.device_popup.setEnabled_(False)
+        self.spinner.stopAnimation_(None)
+        self.scan_button.setTitle_("Scan for Mugs")
+        self.scan_button.setEnabled_(True)
+        self._ready(False)
+        self.status_label.setStringValue_("Only mugs you haven’t already added will appear.")
+        self.status_label.setToolTip_(None)
+        for badge in self.badges:
+            badge.set_done(False)
         show_window(self.window)
+
+    @objc.python_method
+    def _ready(self, ready):
+        self.save_button.setEnabled_(ready)
+        self.save_button.setKeyEquivalent_("\r" if ready else "")
+        self.scan_button.setKeyEquivalent_("" if ready else "\r")
 
     def openBluetooth_(self, sender):
         NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_("x-apple.systempreferences:com.apple.BluetoothSettings"))
 
     def scan_(self, sender):
+        if not self.scan_button.isEnabled():
+            return
+        self.scan_generation += 1
+        generation = self.scan_generation
         self.scan_button.setEnabled_(False)
-        self.save_button.setEnabled_(False)
+        self._ready(False)
+        self.device_popup.setEnabled_(False)
+        self.found = []
+        for badge in self.badges:
+            badge.set_done(False)
         self.spinner.startAnimation_(None)
-        self.status_label.setStringValue_("Listening for mugs for 10 seconds…")
-        self.app.submit_setup_scan(self._scan_done)
+        self.status_label.setStringValue_("Looking for nearby mugs for 10 seconds…")
+        self.status_label.setToolTip_(None)
+
+        def finished(found, error):
+            if generation == self.scan_generation and self.window.isVisible():
+                self._scan_done(found, error)
+
+        self.app.submit_setup_scan(finished)
 
     @objc.python_method
     def _scan_done(self, found: list[tuple[Any, Any]], error: Optional[str]) -> None:
         self.scan_button.setEnabled_(True)
+        self.scan_button.setTitle_("Scan Again")
         self.spinner.stopAnimation_(None)
-        found = [pair for pair in found if not self.app.profiles.contains(pair[0].address)]
-        self.found = found
         self.device_popup.removeAllItems()
         if error:
-            self.status_label.setStringValue_(f"Scan failed: {error}")
+            self.status_label.setStringValue_("Scan failed. Check Bluetooth access in Privacy & Security, then scan again.")
+            self.status_label.setToolTip_(error)
             self.device_popup.addItemWithTitle_("Scan failed")
             return
+        unique = {}
+        for device, adv in found:
+            if not self.app.profiles.contains(device.address):
+                unique.setdefault(device.address.casefold(), (device, adv))
+        self.found = found = list(unique.values())
         if not found:
-            self.status_label.setStringValue_("No new mug found. Check for a blue pulse.")
-            self.device_popup.addItemWithTitle_("Nothing found — try again")
-            self.device_popup.setEnabled_(False)
+            self.status_label.setStringValue_("No new mugs found. Check for a blue pulse and scan again.")
+            self.device_popup.addItemWithTitle_("No new mugs found")
             return
         for device, adv in found:
             model = advertised_model(adv)
@@ -261,7 +293,7 @@ class SetupWindowController(NSObject):
             bars = "▂▄▆" if rssi is None or rssi > -60 else "▂▄" if rssi > -75 else "▂"
             self.device_popup.addItemWithTitle_(f"{device.name or 'Ember device'} · {model.name if model else 'Ember'} · {device.address[-6:]}   {bars}")
         self.device_popup.setEnabled_(True)
-        self.save_button.setEnabled_(True)
+        self._ready(True)
         for badge in self.badges:
             badge.set_done(True)
         self.status_label.setStringValue_(f"Found {len(found)} mug{'s' if len(found) != 1 else ''} — pick yours below.")
@@ -364,9 +396,9 @@ class PopoverController(NSObject):
         if self is None:
             return None
         self.app = app
-        self.restore_y = 0
+        self.width = 376
         self.last_content = None
-        self.webview = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 520, 740), WKWebViewConfiguration.alloc().init())
+        self.webview = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, self.width, 460), WKWebViewConfiguration.alloc().init())
         self.webview.setNavigationDelegate_(self)
         try:
             self.webview.setValue_forKey_(False, "drawsBackground")
@@ -376,13 +408,9 @@ class PopoverController(NSObject):
         controller.setView_(self.webview)
         self.popover = NSPopover.alloc().init()
         self.popover.setContentViewController_(controller)
-        self.popover.setContentSize_((520, 740))
+        self.popover.setContentSize_((self.width, 460))
         self.popover.setBehavior_(1)  # transient: closes on an outside click
         self.popover.setAnimates_(True)
-        try:
-            self.popover.setAppearance_(NSAppearance.appearanceNamed_("NSAppearanceNameVibrantDark"))
-        except Exception:  # noqa: BLE001
-            pass
         return self
 
     def statusClicked_(self, sender):
@@ -418,49 +446,40 @@ class PopoverController(NSObject):
         page = self.app.panel_html()
         if page == self.last_content:
             return
+        if self.webview.isLoading():
+            return
         self.last_content = page
-        # Preserve focus and both scroll positions while telemetry changes.
-        content = page.split("<main>", 1)[1].split("</main>", 1)[0]
-        script = """
-        (() => {
-          const main = document.querySelector('main');
-          if (!main) return;
-          const nav = main.querySelector('nav');
-          const top = nav ? nav.scrollTop : 0;
-          const y = window.scrollY;
-          const active = document.activeElement;
-          const id = active.dataset.href || active.getAttribute('href');
-          main.innerHTML = %s;
-          const next = main.querySelector('nav');
-          if (next) next.scrollTop = top;
-          if (id) {
-            const match = Array.from(main.querySelectorAll('a,button')).find(
-              el => (el.dataset.href || el.getAttribute('href')) === id);
-            if (match) match.focus({preventScroll: true});
-          }
-          window.scrollTo(0, y);
-        })()""" % json.dumps(content)
-        self.webview.evaluateJavaScript_completionHandler_(script, None)
+        fragment = page[page.index("<main>"):page.index("</main>") + len("</main>")]
+
+        def updated(height, error):
+            if self.last_content != page:
+                return
+            if error:
+                log.debug("Panel update failed, reloading: %s", error)
+                self.reload()
+            else:
+                self._fit(height, None)
+
+        self.webview.evaluateJavaScript_completionHandler_("refreshPanel(" + json.dumps(fragment) + ")", updated)
+
+    @objc.python_method
+    def _fit(self, height, error):
+        if error or not height:
+            return
+        window = self.webview.window()
+        screen = (window.screen() if window else None) or NSScreen.mainScreen()
+        cap = int(screen.visibleFrame().size.height) - 32 if screen else 800
+        new_h = min(int(height) + 2, cap)
+        if abs(new_h - self.popover.contentSize().height) > 2:
+            self.popover.setContentSize_((self.width, new_h))
+
+    @objc.python_method
+    def _measure(self):
+        self.webview.evaluateJavaScript_completionHandler_(
+            "document.querySelector('main').getBoundingClientRect().height", self._fit)
 
     def webView_didFinishNavigation_(self, webview, navigation):
-        """Fit the popover to the rendered page (capped to the screen) and restore the scroll offset."""
-        y, self.restore_y = self.restore_y, 0
-
-        def sized(result, error):
-            try:
-                h = int(float(result or 0))
-            except (TypeError, ValueError):
-                h = 0
-            if h > 0:
-                screen = NSScreen.mainScreen()
-                cap = int(screen.visibleFrame().size.height) - 24 if screen is not None else 900
-                new_h = max(420, min(h + 2, cap))
-                if abs(new_h - self.popover.contentSize().height) > 2:
-                    self.popover.setContentSize_((520, new_h))
-            if y:
-                webview.evaluateJavaScript_completionHandler_(f"window.scrollTo(0, {y})", None)
-
-        webview.evaluateJavaScript_completionHandler_("document.querySelector('main').getBoundingClientRect().height", sized)
+        self._measure()
 
     def webView_decidePolicyForNavigationAction_decisionHandler_(self, webview, action, handler):
         try:
@@ -469,6 +488,9 @@ class PopoverController(NSObject):
             url = ""
         if url.startswith("embermug://"):
             handler(0)  # cancel the navigation; we handle it
-            self.app.handle_action_url(url)
+            if url.rstrip("/") == "embermug://resize":
+                self._measure()
+            else:
+                self.app.handle_action_url(url)
         else:
-            handler(1)
+            handler(1 if url == "about:blank" else 0)

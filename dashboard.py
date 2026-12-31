@@ -3,9 +3,10 @@ from __future__ import annotations
 import html
 from datetime import datetime
 from typing import Any, Optional
+from settings import stepped_target
 from tracker import Record, MUG_CAPACITY_ML, CUP_MIN_LEVEL, fmt_dur
 
-INSTRUMENT_CSS = r""":root { color-scheme: dark;
+INSTRUMENT_CSS = r""":root { color-scheme: light dark;
   --bg: #101211; --panel: #171a18; --panel-2: #1d211e; --line: #2a2f2b; --line-2: #363c37;
   --ink: #e9ece8; --ink-2: #a7ada6; --ink-3: #9aa199;  /* ink-3 >= 5:1 on every surface (labels, ticks, units) */
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --amber: #e0a92a; --live: #2fd27a;
@@ -14,7 +15,7 @@ INSTRUMENT_CSS = r""":root { color-scheme: dark;
 * { box-sizing: border-box; }
 html { background: var(--bg); }
 body { margin: 0; padding: 0 0 80px; color: var(--ink); font: 13px/1.5 var(--sans);
-  background: radial-gradient(1200px 500px at 50% -10%, #1b201d 0%, var(--bg) 60%); }
+  background: var(--bg); }
 main { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .rl { display: block; font: 500 11px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
@@ -59,7 +60,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .tag.live { color: var(--live); border-color: #2fd27a55; background: #2fd27a12; } .tag.dimtag { color: var(--ink-3); }
 .tag-mini { font: 500 11px var(--mono); letter-spacing: .12em; color: var(--live); margin-inline-start: 6px; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
-figure { margin: 0; background: #0f1210; border: 1px solid var(--line); border-radius: 10px; padding: 10px 10px 4px; }
+figure { margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 10px 4px; }
 figcaption { font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 6px; margin-inline-start: 4px; }
 .chart { width: 100%; height: auto; display: block; }
 .grid { stroke: var(--line); stroke-width: 1; }
@@ -68,20 +69,28 @@ figcaption { font: 500 11px var(--mono); letter-spacing: .12em; text-transform: 
 .series-2 { fill: none; stroke: var(--s2); stroke-width: 2; stroke-linejoin: round; }
 .series-3 { fill: none; stroke: var(--s3); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 4px #199e7066); }
 .dashed { stroke-dasharray: 5 4; }
-.dot-1 { fill: var(--s1); stroke: #0f1210; stroke-width: 2; } .dot-3 { fill: var(--s3); stroke: #0f1210; stroke-width: 2; }
+.dot-1 { fill: var(--s1); stroke: var(--bg); stroke-width: 2; } .dot-3 { fill: var(--s3); stroke: var(--bg); stroke-width: 2; }
 .key { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 6px 0 2px; }
 .key-1 { border-color: var(--s1); } .key-2 { border-color: var(--s2); margin-inline-start: 12px; } .key-3 { border-color: var(--s3); } .key.dashed { border-top-style: dashed; }
 details { margin-top: 12px; } summary { cursor: pointer; font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 summary:hover { color: var(--ink-2); }
-.tablewrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: #0f1210; }
+.tablewrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 table { border-collapse: collapse; width: 100%; font: 12px/1.4 var(--mono); }
 th { text-align: start; color: var(--ink-3); font-weight: 500; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-td { padding: 5px 10px; border-bottom: 1px solid #1c201d; vertical-align: top; white-space: nowrap; }
+td { padding: 5px 10px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
 tr:nth-child(even) td { background: #ffffff04; }
 td.num { font-variant-numeric: tabular-nums; }
 td.hex { color: #6d8f75; font-size: 11px; }
 td.k07 { color: var(--amber); } td.k05 { color: var(--ink); } td.k0f { color: var(--ink-2); } td.k10 { color: var(--s1); } td.k15 { color: #c9a0dc; }
 .foot { margin-top: 30px; font: 12px/1.6 var(--mono); color: var(--ink-3); letter-spacing: .04em; }
+@media (prefers-color-scheme:light) {
+  :root {--bg:#f6f5f2; --panel:#fff; --panel-2:#faf9f7; --line:#e1ded9; --line-2:#c9c6c1;
+         --ink:#252321; --ink-2:#54514f; --ink-3:#66615c; --s1:#185fa5; --s2:#b64c1d;
+         --s3:#137552; --amber:#99400b; --live:#146b4c}
+  td.hex {color:#396246} td.k15 {color:#76458a}
+  .g-fill,.series-1,.series-3 {filter:none}
+  .state.live {text-shadow:none}
+}
 """
 
 # --------------------------------------------------------------------------- #
@@ -320,112 +329,168 @@ def render_html(rows: list[dict[str, Any]], daily: dict[str, Any], use_f: bool =
 
 PANEL_CSS = """
 :root {
-  color-scheme: dark;
-  --bg:#1a1917; --ink:#fff7e9; --muted:#c4bdb2; --line:#423e37;
-  --heat:#ffb578; --cool:#9ed5c5; --well:#292722;
-  --text:"Avenir Next","Helvetica Neue",sans-serif;
-  --display:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  color-scheme: light dark;
+  --paper:rgba(250,248,245,.84); --ink:#24201e; --muted:#66605c; --line:#30201421;
+  --heat:#a03d0a; --cool:#176750; --well:#ffffffbc; --chosen:#ffead9;
+  --rim:#735644; --coffee:#a95a2d; --surface:#f5a362; --error:#ac271f;
+  --text:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 }
+@media (prefers-color-scheme:dark) {
+  :root {--paper:rgba(34,32,31,.88); --ink:#fffaf6; --muted:#c5bfbc; --line:#ffffff29;
+         --heat:#ffaf74; --cool:#7fdcb9; --well:#ffffff0d; --chosen:#52321e;
+         --rim:#e6d6ca; --coffee:#99512b; --surface:#ffb578; --error:#ff9d97}
+}
+@media (prefers-contrast:more) {
+  :root {--muted:var(--ink); --line:var(--ink); --paper:Canvas; --well:Canvas; --ink:CanvasText}
+}
+@media (prefers-reduced-transparency:reduce) { :root {--paper:Canvas; --well:Canvas} }
 * {box-sizing:border-box}
-body {margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 var(--text);
+body {margin:0; background:var(--paper); color:var(--ink); font:13px/1.4 var(--text);
       font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased}
-main {padding:0 22px 20px; max-width:600px; margin:auto}
-a,button {font:inherit; color:inherit; cursor:pointer; text-decoration:none}
-a:hover {text-decoration:underline; text-underline-offset:4px}
-:focus-visible {outline:2px solid var(--cool); outline-offset:2px}
-header,.row,.foot,nav a,.target {display:flex; align-items:center; justify-content:space-between; gap:10px}
-header {padding:16px 0 12px}
-button[role=switch] {background:transparent; width:100%; border:0; display:flex; align-items:center;
-   justify-content:space-between; padding:10px 0; text-align:left; gap:14px}
-button[role=switch] span {background:var(--well); color:var(--muted); font-weight:600; padding:4px 14px;
-   border-radius:16px; border:1px solid var(--line); min-width:60px; text-align:center}
-button[aria-checked=true] span {background:var(--heat); color:#26180d}
-button[role=switch]:hover span {border-color:var(--heat)}
-header a,.foot a,.row a {min-height:28px; align-content:center}
+main {padding:12px 17px 10px; max-width:520px; margin:auto}
 h1,h2,p,figure {margin:0}
-h1 {font:600 23px/1.2 var(--display); letter-spacing:-.5px}
-h2 {font-size:14px; font-weight:600}
-header a,.row a,.foot a,.action {color:var(--heat); font-size:13px; font-weight:600}
-nav {position:relative; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr)); gap:6px;
-     max-height:148px; overflow-y:auto; padding:4px; margin:-4px}
-nav a {border:1px solid var(--line); background:var(--well); border-radius:10px; padding:9px 11px;
-       min-height:58px; flex-direction:column; align-items:stretch; gap:3px; min-width:0}
-nav a:hover {border-color:var(--muted); text-decoration:none}
-nav a[aria-current] {background:#392c21; border-color:var(--heat)}
-nav b {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600}
-nav span {font-size:12px; color:var(--muted); display:flex; gap:5px; align-items:center; flex-wrap:wrap}
-nav span:before {content:""; background:currentColor; width:6px; height:6px; border-radius:50%}
-nav .live {color:var(--cool)}
-nav a[aria-current] b {color:var(--heat)}
-.hero {display:flex; align-items:center; justify-content:space-between; padding:22px 0 16px; gap:6px}
+h1 {font-size:16px; font-weight:650; letter-spacing:-.3px}
+h2,summary {font-size:13px; font-weight:600}
+a,button,summary {cursor:pointer; -webkit-user-select:none}
+a {color:var(--heat); font-weight:550; text-decoration:none; padding:5px 0}
+a:hover {text-decoration:underline; text-underline-offset:3px}
+:focus-visible {outline:2px solid -webkit-focus-ring-color; outline-offset:2px; border-radius:5px}
+header,.row,.foot,.target,.stepper {display:flex; align-items:center; justify-content:space-between; gap:8px}
+header {border-bottom:1px solid var(--line); padding-bottom:7px; margin-bottom:10px}
+nav {display:flex; overflow-x:auto; padding:4px; margin:-4px; gap:6px; scroll-snap-type:x proximity}
+nav a {flex:1 0 126px; min-width:0; padding:7px 10px; color:var(--ink); scroll-snap-align:start}
+nav a,button {background:var(--well); border-radius:10px; border:1px solid var(--line)}
+nav b,nav span {display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+nav b {font-weight:600}
+nav span,small,.muted,figcaption,.legend {color:var(--muted); font-size:12px}
+nav a[aria-current],button[aria-pressed=true] {background:var(--chosen); border-color:var(--heat); color:var(--heat)}
+nav a:hover,button:enabled:hover {border-color:var(--heat); text-decoration:none}
+.hero {display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 0 14px}
+nav+.hero {padding-top:12px}
 .details {flex:1; min-width:0}
-.identity {font-weight:600; overflow-wrap:anywhere; font-size:16px}
-small,.muted,figcaption {color:var(--muted); font-size:12px; font-weight:500}
-.identity small {margin-left:5px; letter-spacing:.05em}
-.value {font:500 clamp(52px,14vw,72px)/1.05 var(--display); letter-spacing:-.045em; margin:4px 0 6px}
-.value sup {font:500 25px/1 var(--text); vertical-align:top; display:inline-block; margin:10px 0 0 5px; letter-spacing:0}
-.feedback {color:var(--cool); margin:10px 0; font-weight:600}
-.foot {flex-wrap:wrap}
-.state {color:var(--heat); font-weight:600}
-.cup {width:32%; max-width:150px; flex-shrink:0; margin:0; text-align:center}
-.cup svg {display:block; width:100%; max-height:110px}
-.cup figcaption {margin-top:4px}
-.offline {margin:8px 0; color:var(--muted); max-width:30ch; overflow-wrap:anywhere}
-.target {margin-bottom:9px}
-.actions.demo {grid-template-columns:repeat(3,1fr);margin-top:8px}
-.actions.demo button{min-height:36px;font-size:12px}
-.target strong {color:var(--heat); font-size:14px}
-.actions {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(78px,100%),1fr)); gap:6px}
-.actions button {border-radius:9px; background:var(--well); padding:8px 3px; min-height:54px;
-                 border:1px solid var(--line); font-size:15px; font-weight:600; overflow-wrap:anywhere}
-.actions span {display:block; font-size:11px; font-weight:500; margin-bottom:1px; color:var(--muted)}
-.actions button:hover {border-color:var(--heat)}
-.actions button:active {background:#473827}
-.actions button[aria-pressed=true] {background:var(--heat); color:#26180d; border-color:var(--heat)}
+.identity {font-size:15px; font-weight:600; overflow-wrap:anywhere}
+.identity small {font-weight:400; margin-left:4px; font-size:11px}
+.value {font-size:56px; font-weight:550; line-height:1.1; letter-spacing:-2.8px; margin:1px 0 4px}
+.value sup {font-size:22px; font-weight:500; display:inline-block; vertical-align:top;
+            margin:8px 0 0 4px; letter-spacing:-.5px; color:var(--muted)}
+.state {font-weight:600; margin-bottom:2px}
+.state:before,.live:before {content:""; display:inline-block; width:7px; height:7px; margin-right:6px;
+                           border-radius:50%; background:var(--cool); vertical-align:1px}
+.cup {width:30%; text-align:center; color:var(--rim)}
+.cup svg {display:block; width:100%; margin-bottom:5px}
+.cup figcaption {padding-right:8px}
+.offline {margin:6px 0 10px; color:var(--muted); overflow-wrap:anywhere}
+.target,.section,.foot {border-top:1px solid var(--line); padding-top:10px}
+.target {margin-bottom:10px}
+.stepper {gap:4px}
+.stepper strong {font-size:16px; min-width:68px; text-align:center}
+button {font:inherit; color:inherit; font-weight:600; min-height:30px; padding:6px; overflow-wrap:anywhere}
+button:disabled {opacity:.42; cursor:default}
+button:enabled:active {background:var(--chosen)}
+.stepper button {font-size:20px; font-weight:450; width:34px; padding:0; line-height:1}
+.actions {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(60px,100%),1fr)); gap:5px}
+.actions button {padding:6px 2px; min-height:42px}
+.actions span {display:block; font-size:11px; color:var(--muted); font-weight:500; margin-bottom:1px}
 .actions button[aria-pressed=true] span {color:inherit}
-.section,.foot {border-top:1px solid var(--line); margin-top:18px; padding-top:14px}
-.summary {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:10px}
-.summary div+div {border-left:1px solid var(--line); padding-left:14px}
-.summary b {display:block; font-size:18px; font-weight:500}
-.chart {width:100%; height:auto; display:block; margin-top:10px}
+.actions.demo {grid-template-columns:repeat(3,1fr); margin-top:8px}
+.actions.demo button {font-size:12px; min-height:32px}
+.feedback {margin-top:8px; font-weight:500; color:var(--cool)}
+[role=alert] {color:var(--error)}
+.feedback:empty {margin:0}
+.section,.foot {margin-top:13px}
+.summary {display:grid; grid-template-columns: .7fr 1fr 1.15fr; margin-top:6px}
+.summary div+div {border-left:1px solid var(--line); padding-left:12px}
+.summary b {display:block; font-size:17px; font-weight:550; overflow-wrap:anywhere}
+summary {padding:3px 0}
+summary::marker {color:var(--muted)}
+details>.section:first-of-type {border:0; margin-top:6px; padding-top:4px}
+.chart {width:100%; height:auto; display:block; margin-top:8px}
 .grid {stroke:var(--line)}
 .tick {fill:var(--muted); font:11px var(--text)}
 .series-1,.series-2 {fill:none; stroke:var(--heat); stroke-width:2; stroke-linejoin:round}
 .series-2 {stroke:var(--cool); stroke-dasharray:5 4; stroke-width:1.5}
 .dot-1 {fill:var(--heat)}
-.legend {color:var(--cool); font-size:12px}
+.legend {color:var(--cool)}
 .legend:before {content:""; display:inline-block; width:15px; border-top:2px dashed; vertical-align:middle; margin-right:5px}
-table {width:100%; border-collapse:collapse; text-align:left; font-size:12px; margin-top:6px}
-td,th {padding:6px 0; font-weight:500}
+table {width:100%; border-collapse:collapse; text-align:left; font-size:11px; margin-top:6px}
+td,th {padding:6px 1px; font-weight:500}
 th {color:var(--muted)}
 td:last-child,th:last-child {text-align:right}
 tr+tr {border-top:1px solid var(--line)}
-.empty {padding:28px 0; max-width:36ch; color:var(--muted)}
-.foot a {padding:4px 0}
-@media(max-width:390px) {
-  main {padding:0 14px 18px} .actions {grid-template-columns:repeat(3,1fr)}
-  .summary div+div {padding-left:8px} .summary b {font-size:16px}
-  nav {grid-template-columns:repeat(2,minmax(0,1fr))} .cup figcaption {font-size:11px}
+.empty {padding:20px 0; max-width:36ch; color:var(--muted)}
+.foot {flex-wrap:wrap; font-size:12px; padding-top:7px}
+button[role=switch] {background:transparent; width:100%; border:0; display:flex; align-items:center;
+   justify-content:space-between; padding:7px 0; text-align:left; font-weight:400}
+button[role=switch] span {background:var(--well); color:var(--muted); font-weight:600; padding:3px 12px;
+   border-radius:16px; border:1px solid var(--line); min-width:52px; text-align:center}
+button[aria-checked=true] span {background:var(--cool); color:var(--paper)}
+button[role=switch]:hover span {border-color:var(--cool)}
+@media (max-width:350px) {
+  main {padding-inline:10px} .summary div+div {padding-left:6px} .value {font-size:48px}
+}
+"""
+
+PANEL_SCRIPT = """
+const main = document.querySelector("main");
+const activeMug = main.querySelector("nav [aria-current]");
+if (activeMug) activeMug.scrollIntoView({block:"nearest", inline:"nearest"});
+document.addEventListener("click", event => {
+  const b = event.target.closest("button[data-href]");
+  if (b && !b.disabled) location.href = b.dataset.href;
+});
+document.addEventListener("keydown", event => {
+  if (!event.metaKey || event.key !== ",") return;
+  const settings = main.querySelector('a[href$="/settings"], a[href$="/editor"]');
+  if (!settings) return;
+  event.preventDefault();
+  location.href = settings.getAttribute("href").replace(/settings$/, "editor");
+});
+document.addEventListener("toggle", event => {
+  if (event.target.matches("details")) location.href = "embermug://resize";
+}, true);
+
+// Keep the real controls, keyboard focus, disclosure state and scroll offsets across readings.
+function refreshPanel(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  function patch(node, incoming) {
+    if (node.isEqualNode(incoming)) return;
+    if (node.nodeName !== incoming.nodeName) {
+      node.replaceWith(incoming.cloneNode(true));
+      return;
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      node.data = incoming.data;
+      return;
+    }
+    for (const attr of node.getAttributeNames()) {
+      if (attr !== "open" && !incoming.hasAttribute(attr)) node.removeAttribute(attr);
+    }
+    for (const attr of incoming.attributes) {
+      if (node.getAttribute(attr.name) !== attr.value) node.setAttribute(attr.name, attr.value);
+    }
+    const children = node.childNodes;
+    while (children.length > incoming.childNodes.length) node.lastChild.remove();
+    incoming.childNodes.forEach((child, i) => {
+      if (i < children.length) patch(children[i], child);
+      else node.append(child.cloneNode(true));
+    });
+  }
+  patch(main, template.content.firstElementChild);
+  return main.getBoundingClientRect().height;
 }
 """
 
 
 def panel_page(content, simulation=False):
-    add = '<span class="state">Simulator</span>' if simulation else '<a href="embermug://add">＋ Add mug</a>'
+    add = '<span class="muted">Simulator</span>' if simulation else '<a href="embermug://add">＋ Add mug</a>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ember Mugs</title><style>{PANEL_CSS}</style></head>
-<body><main><header><h1>My mugs</h1>{add}</header>
+<title>Ember Mug</title><style>{PANEL_CSS}</style></head>
+<body><main><header><h1>Ember Mug</h1>{add}</header>
 {content}</main>
-<script>
-const selected = document.querySelector("nav [aria-current]");
-if (selected) selected.parentElement.scrollTop = selected.offsetTop - 4;
-document.addEventListener("click", e => {{
-  const b = e.target.closest("button[data-href]");
-  if (b) window.location.href = b.dataset.href;
-}});
-</script></body></html>"""
+<script>{PANEL_SCRIPT}</script></body></html>"""
 
 
 def empty_panel(simulation=False, archived=False):
@@ -438,15 +503,15 @@ def cup_level(level):
     """The horizontal fill follows the mug's volume reading."""
     pct = max(0, min(100, level or 0))
     y = 98 - pct * .77
-    fill = (f'<path d="M21 {y}h88v90H21Z" fill="#95542e"/>'
-            f'<ellipse cx="65" cy="{y}" rx="43" ry="4" fill="#ffb578"/>') if pct else ""
+    fill = (f'<path d="M21 {y}h88v90H21Z" fill="var(--coffee)"/>'
+            f'<ellipse cx="65" cy="{y}" rx="43" ry="4" fill="var(--surface)"/>') if pct else ""
     return f"""<svg viewBox="0 0 150 116" aria-hidden="true">
-    <path d="M110 29h9c30 0 24 48-10 48" fill="none" stroke="#e7ddcc" stroke-width="7"/>
+    <path d="M110 29h9c30 0 24 48-10 48" fill="none" stroke="currentColor" stroke-width="7"/>
     <defs><clipPath id="inside"><path d="M20 16h90l-3 74q-1 10-12 10H35q-11 0-12-10Z"/></clipPath></defs>
-    <path d="M16 14h98l-3 79q-1 13-15 13H34q-14 0-15-13Z" fill="#34302a" stroke="#e7ddcc" stroke-width="2.5"/>
+    <path d="M16 14h98l-3 79q-1 13-15 13H34q-14 0-15-13Z" fill="var(--well)" stroke="currentColor" stroke-width="2.5"/>
     <g clip-path="url(#inside)">{fill}</g>
-    <ellipse cx="65" cy="14" rx="49" ry="5" fill="#292722" stroke="#e7ddcc" stroke-width="2.5"/>
-    <path d="M59 105h12" stroke="#ffb578" stroke-width="3" stroke-linecap="round"/></svg>"""
+    <ellipse cx="65" cy="14" rx="49" ry="5" fill="var(--well)" stroke="currentColor" stroke-width="2.5"/>
+    <path d="M59 105h12" stroke="var(--heat)" stroke-width="3" stroke-linecap="round"/></svg>"""
 
 
 def mug_nav(mugs, selected):
@@ -482,7 +547,7 @@ def render_panel_html(rows, daily, status, use_f=True, presets_f=None, yesterday
     unit = "°F" if use_f else "°C"
     connected = status.get("connected")
     latest = rows[-1] if rows else None
-    nav = mug_nav(mugs, key) if mugs else ""
+    nav = mug_nav(mugs, key) if mugs and len(mugs) > 1 else ""
 
     def convert(c):
         return c_to_f(c) if use_f else c
@@ -508,15 +573,24 @@ def render_panel_html(rows, daily, status, use_f=True, presets_f=None, yesterday
           <p class="state">{state}</p><p class="muted">{power}</p></div>
           <figure class="cup">{cup_level(level)}<figcaption>{level_text}</figcaption></figure></section>"""
         target_f = round(c_to_f(target)) if target else None
+        busy = status.get("command", {}).get("state") == "pending"
+
+        def step(direction, symbol, title):
+            enabled = not busy and stepped_target(target, use_f, direction) is not None
+            disabled = "" if enabled else " disabled"
+            return (f'<button data-href="{url}step/{direction}" aria-label="{title} target by 1{unit}"'
+                    f'{disabled}>{symbol}</button>')
+
         choices = []
         for name, f in (presets_f or {}).items():
             display = f"{f}°F" if use_f else f"{(f-32)*5/9:.1f}°C"
             choices.append((f"set-temp/{f}", html.escape(name), display, f == target_f))
-        choices.append(("heating-off", "Heating", "Off", not target))
+        choices.append(("heating-off", "Heating", "Off", target == 0))
         buttons = "".join(f'<button data-href="{url}{action}" aria-pressed="{str(pressed).lower()}">'
                           f'<span>{name}</span>{value}</button>' for action, name, value, pressed in choices)
-        goal = f"{convert(target):.{0 if use_f else 1}f}{unit}" if target else "Off"
-        actions = f"""<div class="target"><h2>Target temperature</h2><strong>{goal}</strong></div>
+        goal = f"{convert(target):.{0 if use_f else 1}f}{unit}" if target else ("Off" if target == 0 else "—")
+        actions = f"""<div class="target"><h2>Target temperature</h2>
+          <div class="stepper">{step("down", "−", "Lower")}<strong>{goal}</strong>{step("up", "+", "Raise")}</div></div>
           <section class="actions" aria-label="Set temperature for {label}">{buttons}</section>"""
     else:
         reason = html.escape(status.get("status") or "No connection")
@@ -530,8 +604,9 @@ def render_panel_html(rows, daily, status, use_f=True, presets_f=None, yesterday
         battery = f" · {last:.0f}% battery" if last is not None else ""
         hero += f'<p class="muted">Last seen {when}{battery}</p>'
     command = status.get("command", {})
-    if command and connected:
-        actions += f'<p class="feedback" role="status">{html.escape(command["message"])}</p>'
+    if connected:
+        role = "alert" if command.get("state") == "failed" else "status"
+        actions += f'<p class="feedback" role="{role}">{html.escape(command.get("message", ""))}</p>'
     if status.get("write_error"):
         actions += '<p class="feedback" role="alert">Saving failed. Check available disk space and the app log.</p>'
     chart = ""
@@ -543,7 +618,7 @@ def render_panel_html(rows, daily, status, use_f=True, presets_f=None, yesterday
         title = "Current drink" if latest["in_progress"] and connected else "Last recorded drink"
         if points:
             graph = svg_line_chart(points, targets, "Drink temperature", lambda x:f"{x:.0f}{unit}",
-                                   width=476, height=128, duration=duration, dots=len(points)<12)
+                                   width=340, height=124, duration=duration, dots=len(points)<12)
             legend = '<span class="legend">Target</span>' if targets else ""
             chart = f'<figure class="section"><div class="row"><h2>{title} · {fmt_dur(duration)}</h2>{legend}</div>{graph}</figure>'
     summary = f"""<section class="section">
@@ -583,7 +658,9 @@ def render_panel_html(rows, daily, status, use_f=True, presets_f=None, yesterday
         buttons = "".join(f'<button data-href="{url}sim/{k}">{v}</button>' for k,v in SCENARIOS.items()
                           if connected or k in ("restore", "charge"))
         demo = f'<section class="section"><h2>{heading}</h2><div class="actions demo">{buttons}</div></section>'
-    return panel_page(nav + hero + actions + demo + summary + chart + history + foot, bool(demo))
+    if chart or recent:
+        history = f'<details class="section"><summary>Temperature &amp; recent cups</summary>{chart}{history}</details>'
+    return panel_page(nav + hero + actions + demo + summary + history + foot, bool(demo))
 
 
 def settings_panel(status, config):
@@ -613,5 +690,5 @@ def settings_panel(status, config):
     <section class="section"><h2>Notifications</h2>{"".join(controls[:3])}</section>
     <section class="section"><h2>Temperature schedule</h2>{controls[3]}
     <p class="muted">Mug capacity · {capacity} ml ({source})</p>
-    <div class="row section"><a href="{url}editor">Edit presets, schedule &amp; capacity…</a></div></section>
+    <div class="row section"><a href="{url}editor">Open Settings…</a></div></section>
     <footer class="foot"><a href="{url}rename">Display name…</a>{replace}<a href="{url}archive">Archive mug…</a></footer>""",status.get("simulation"))

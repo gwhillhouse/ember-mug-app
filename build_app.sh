@@ -64,6 +64,7 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$LOG_DIR"
+cp "$SCRIPT_DIR/macos/Ember.icns" "$APP_DIR/Contents/Resources/"
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLISTEOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -76,7 +77,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLISTEOF
     <key>CFBundleDisplayName</key>         <string>$APP_NAME</string>
     <key>CFBundlePackageType</key>         <string>APPL</string>
     <key>CFBundleShortVersionString</key>  <string>$VERSION</string>
-    <key>CFBundleVersion</key>             <string>9</string>
+    <key>CFBundleVersion</key>             <string>10</string>
+    <key>CFBundleIconFile</key>            <string>Ember.icns</string>
     <key>LSMinimumSystemVersion</key>      <string>12.0</string>
     <key>LSUIElement</key>                 <false/>  <!-- registered as a regular app (macOS needs that for the pairing dialog); the app hides its Dock icon itself -->
     <key>NSHighResolutionCapable</key>     <true/>

@@ -16,5 +16,5 @@ cannot verify the developer, confirm the file came from the project release
 page and review Apple's guidance before deciding whether to open it.
 https://support.apple.com/en-us/102445
 
-Help and updates
+To check for updates, right-click the cup and choose Check for Updates…
 https://github.com/gwhillhouse/ember-mug-app/releases/latest

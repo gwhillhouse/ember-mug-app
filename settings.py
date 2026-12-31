@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 APP_NAME = "Ember Mug"
-__version__ = "2.3.4"
+__version__ = "2.4.0"
 BUNDLE_ID = "com.gwhillhouse.ember-mug"
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = SCRIPT_DIR / "config.json"
@@ -51,6 +51,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "detected_model": None,
     "temperature_unit": "F",
     "menu_icon": "",  # "" = SF Symbol cup icon; set to text/emoji (e.g. "🫖") to use that instead
+    "menu_bar_fields": None,  # Automatic, or a per-mug list of visible items.
     "presets_f": DEFAULT_PRESETS_F,
     "full_refresh_seconds": 60,
     "scan_timeout_seconds": 15,
@@ -232,3 +233,21 @@ def read_status_file(path=STATUS_PATH) -> Optional[dict[str, Any]]:
             return json.load(f)
     except (OSError, json.JSONDecodeError):
         return None
+
+
+def stepped_target(target_c, use_f, direction):
+    """A single display-unit step from an active target. Zero is a separate action."""
+    from math import isfinite
+    if (direction not in ("up", "down") or not isinstance(target_c, (int, float))
+            or not isfinite(target_c) or not MIN_TEMP_C - .15 <= target_c <= MAX_TEMP_C + .15):
+        return None
+    delta = 1 if direction == "up" else -1
+    if use_f:
+        degree = max(MIN_TEMP_F, min(MAX_TEMP_F, round(c_to_f(target_c)) + delta))
+        new = f_to_c(degree)
+    else:
+        new = round(target_c + delta, 1)
+    new = max(MIN_TEMP_C, min(MAX_TEMP_C, new))
+    if (new - target_c) * delta < .05:
+        return None
+    return new

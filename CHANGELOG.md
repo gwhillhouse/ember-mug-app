@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0
+
+- Follow the Mac’s light or dark appearance in the compact menu bar panel and Drink Log. Live readings preserve focus and expanded history.
+- Adjust the active target one degree at a time and see the mug’s confirmation. Heating stays off until you select a temperature.
+- Choose an automatic, icon-only or custom menu bar layout for each mug. Preview the selected fields before saving.
+- Open a native Settings window with ⌘, for display name, units, notifications, capacity, presets and schedules.
+- Add an app icon and shorten pairing with clearer scan, retry and keyboard controls.
+- Check GitHub for stable releases on demand. Downloads and installation stay manual.
+- Test the Mac windows and live WebKit updates with sample data. Verify the icon inside both disk images.
+
 ## 2.3.4
 
 - Keep one drink and its original pour time when the mug confirms a pour the app already detected. Leave previously saved drinks unchanged.

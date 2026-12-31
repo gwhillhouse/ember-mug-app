@@ -29,6 +29,15 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Run tests and verify the signed app
         run: EMBER_MUG_PYTHON="$(command -v python)" ./scripts/check-release.sh
+      - name: Exercise the Mac interface with sample data
+        run: PYTHONPATH=. python -u scripts/check-interface.py "$RUNNER_TEMP/preview"
+      - name: Save interface previews
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v8.0.2
+        with:
+          name: interface-previews
+          path: ${{ runner.temp }}/preview/*.png
+          retention-days: 7
       - name: Rehearse packaging both release images without Apple credentials
         if: github.event_name == 'workflow_dispatch' && inputs.check_release != ''
         env:
