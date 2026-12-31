@@ -3,8 +3,24 @@
 A small macOS menu bar app that shows what your Ember mug is doing and lets you control it — no phone required.
 
 ![macOS](https://img.shields.io/badge/macOS-12%2B-blue)
-![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![Mac checks](https://github.com/gwhillhouse/ember-mug-app/actions/workflows/macos.yml/badge.svg)](https://github.com/gwhillhouse/ember-mug-app/actions/workflows/macos.yml)
+
+## Download for Mac
+
+**[Apple Silicon (M series)](https://github.com/gwhillhouse/ember-mug-app/releases/latest/download/Ember-Mug-Apple-Silicon.dmg)** · **[Intel](https://github.com/gwhillhouse/ember-mug-app/releases/latest/download/Ember-Mug-Intel.dmg)** · [Release notes and checksums](https://github.com/gwhillhouse/ember-mug-app/releases/latest)
+
+Check **Apple menu → About This Mac** if you're unsure. Choose Apple Silicon for an Apple M chip, or Intel for an Intel processor. Both downloads include Python and all required libraries.
+
+1. Quit any running copy of Ember Mug. Open the downloaded disk image and drag **Ember Mug** to **Applications**.
+2. Eject the disk image. Open **Ember Mug** from Applications and allow Bluetooth access. Look for the cup in the menu bar.
+3. For a new mug, disconnect it from your phone, hold the mug's button until the light pulses blue, then choose **Scan → Save & Connect**. Accept the Mac's connection request.
+
+**First launch.** These builds are ad-hoc signed and have not been notarized by Apple. If macOS cannot verify the developer, check the download source and read [Apple’s guidance](https://support.apple.com/en-us/102445). Only if you trust the download, use **System Settings → Privacy & Security → Open Anyway** for this app.
+
+**Upgrading.** Replace the previous app in the same Applications folder. If you built it from source, choose **Import Settings** on first launch and select the old project's `config.json` to keep your presets. The app copies matching settings and keeps your drink history in place. **Use Defaults** keeps the mug and history with fresh preferences. Subsequent updates reuse the saved settings.
+
+Prefer to build it yourself? See [Install from source](#install-from-source).
 
 ## What changed in 2.3.4
 
@@ -20,7 +36,7 @@ The open panel checks for updates every second. It reuses the previous page when
 
 ## Reliability and startup
 
-Quit any earlier version before upgrading. The builder compiles and signs a native launcher in a staging folder, then verifies the embedded Python runtime and imports before replacing the app. A failed preflight keeps your existing bundle. For a read-only startup check, run `"$HOME/Applications/Ember Mug.app/Contents/MacOS/ember-launcher" --self-test` from Terminal. This does not initiate pairing.
+The downloaded app can test its embedded runtime without initiating pairing. For an installation in Applications, run `"/Applications/Ember Mug.app/Contents/MacOS/Ember Mug" --self-test` in Terminal. A source build uses `"$HOME/Applications/Ember Mug.app/Contents/MacOS/ember-launcher" --self-test` instead.
 
 The real app takes one per-user lock. CLI requests and temporary simulators remain independent. A native launch repairs obsolete paths in an existing Ember login item for the next login. Start at Login stays off if you previously left it off.
 
@@ -87,14 +103,14 @@ It also decodes the mug's undocumented on-device drink log (the `fc540013` stati
 - **Click the icon for an instrument panel** (popover): a fill indicator, today's numbers, presets, the current drink's trace. Right-click for the menu.
 - **CLI / Raycast**: `--status` prints JSON (or `--brief` one-liner) from the running app; `--set-temp`, `--led`, `--heating-off` send commands to it. A ready-made Raycast script command lives in `raycast/`.
 
-## Requirements
+## Requirements for source builds
 
 - macOS 12 or newer, Apple Silicon or Intel (developed and tested on macOS 26 / Apple Silicon; reports from other versions welcome)
 - Python 3.11+ (3.14 tested)
 - Xcode Command Line Tools (`xcode-select --install`) to build the app bundle: `build_app.sh` compiles a small native launcher, which macOS needs before it will let the app pair with the mug (see [Pairing on macOS](#pairing-on-macos))
 - An Ember Mug / Mug 2 / Cup / Tumbler / Travel Mug that has been set up once in the Ember phone app
 
-## Install
+## Install from source
 
 ```bash
 git clone https://github.com/gwhillhouse/ember-mug-app.git
@@ -119,7 +135,7 @@ uv run ember_mug_app.py
 
 ## Configuration
 
-`config.json` is created on first run and lives next to the script (it's git-ignored). See `config.example.json`:
+The downloaded app keeps its primary settings in `~/Library/Application Support/EmberMug/config.json`. Source builds use `config.json` beside the script. See [config.example.json](config.example.json) for the available settings.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -163,6 +179,10 @@ For a hardware check, pair two mugs, flash one and confirm the other stays uncha
 - `runtime.py` serializes background writes and coalesces redraws. `tracker.py` decodes drink records, `history.py` handles graph samples and `storage.py` owns SQLite, exports and the command queue.
 
 Run `./scripts/check-release.sh` on macOS to test a temporary build, the launcher and its signature. The check uses a temporary home directory. Your installed app and data stay in place.
+
+### Packaging a release
+
+From **Actions → Mac downloads → Run workflow**, choose `main` and enter an existing release tag such as `v2.3.4`. The workflow uses the packaging scripts from `main` and the app code from the tag. It builds and mounts both disk images, checks their signatures, tests the embedded runtimes and then attaches both images and `SHA256SUMS.txt` to the release. Existing assets are never overwritten.
 
 ### Comparing releases
 
