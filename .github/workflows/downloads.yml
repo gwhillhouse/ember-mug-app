@@ -7,6 +7,13 @@ on:
         description: Existing release tag (for example v2.3.4)
         required: true
         type: string
+      apple_runner:
+        description: Apple Silicon runner (use macos-latest if macos-15 is queued)
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-latest
 
 permissions:
   contents: read
@@ -20,7 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: ${{ inputs.apple_runner == 'macos-latest' && 'macos-latest' || 'macos-15' }}
             platform: Apple-Silicon
           - runner: macos-15-intel
             platform: Intel
