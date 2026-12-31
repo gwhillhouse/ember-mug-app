@@ -1,0 +1,20 @@
+Ember Mug for Mac
+
+1. Quit any older copy of Ember Mug from the menu bar.
+2. Drag Ember Mug into Applications, then eject this disk image.
+3. Open Ember Mug from Applications and allow Bluetooth access.
+4. Look for the cup in the menu bar. Right-click it for settings.
+
+Moving from a source installation?
+Choose Import Settings and select config.json in your old project folder.
+Your drink history stays on your Mac. Use Defaults keeps the paired mug and
+history, with fresh preferences. Future upgrades reuse your saved settings.
+
+First open
+This community build is ad-hoc signed and has not been notarized by Apple.
+If macOS cannot verify the developer, confirm the file came from the project
+release page and review Apple's guidance before deciding whether to open it.
+https://support.apple.com/en-us/102445
+
+Help and updates
+https://github.com/gwhillhouse/ember-mug-app/releases/latest
